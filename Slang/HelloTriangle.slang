@@ -6,8 +6,7 @@ static float2 sPositions[3] = float2[](
 static float3 sColors[3] = float3[](
     float3(1.0, 0.0, 0.0),
     float3(0.0, 1.0, 0.0),
-    float3(0.0, 0.0, 1.0)
-);
+    float3(0.0, 0.0, 1.0));
 
 struct VertexOutput
 {
@@ -23,10 +22,7 @@ VertexOutput vertMain(uint vid: SV_VertexID)
 {
     VertexOutput output;
 
-    output.position = float4(
-        sPositions[vid],
-        0.0,
-        1.0);
+    output.position = float4(sPositions[vid], 0.0, 1.0);
     output.color = sColors[vid];
 
     return output;

@@ -89,7 +89,7 @@
 
 ---
 
-<<a id="lesson-03-2-1"></a>
+<a id="lesson-03-2-1"></a>
 
 ## 03.2.1 — Shader Modules
 

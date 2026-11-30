@@ -36,6 +36,20 @@ constexpr bool kEnableValidationLayers = false;
 constexpr bool kEnableValidationLayers = true;
 #endif
 
+/*  OpenGL 坐标系与 Vulkan 坐标系的区别
+    OpenGL 坐标系:
+        - 左手坐标系
+        - 原点在屏幕中心
+        - X 轴向右, Y 轴向上, Z 轴垂直屏幕向外
+        - NDC 范围: [-1, 1] x [-1, 1] x [-1, 1]
+    Vulkan 坐标系:
+        - 右手坐标系
+        - 原点在屏幕左上角
+        - X 轴向右, Y 轴向下, Z 轴垂直屏幕向内
+        - NDC 范围: [-1, 1] x [-1, 1] x [0, 1]
+
+*/
+
 /*
 Instance
   |
@@ -66,6 +80,12 @@ Instance
     Word 4: Schema (保留字段, 当前版本为 0)
 */
 
+/*  视口变换
+    Xf = X0 + (Xndc + 1) * W / 2
+    Yf = Y0 + (Yndc + 1) * H / 2
+    Zf = Zmin + Zndc * (Zmax - Zmin)
+*/
+
 class HelloTriangleApplication
 {
     // ========================Member variables========================
@@ -85,6 +105,8 @@ private:
 
     vk::SurfaceFormatKHR mSwapChainSurfaceFormat{};
     vk::Extent2D mSwapChainExtent{};
+
+    vk::raii::PipelineLayout mPipelineLayout{nullptr};
 
     // ========================Member functions========================
 public:
@@ -672,6 +694,7 @@ private:
 
     void createGraphicsPipeline()
     {
+        // 读取 SPIR-V 文件并创建 Shader Module
         const auto shaderPath = getExecutableDirectory() / "shaders" / "HelloTriangle.spv";
         const std::vector<uint32_t> shaderCode = readSpirv(shaderPath);
         vk::raii::ShaderModule shaderModule = createShaderModule(shaderCode);
@@ -694,6 +717,95 @@ private:
         std::cout << "Prepared Shader Stage Count:" << shaderStages.size() << '\n';
         std::cout << "Vertex Shader Entry Point: " << vertShaderStageInfo.pName << '\n';
         std::cout << "Fragment Shader Entry Point: " << fragShaderStageInfo.pName << '\n';
+#endif
+
+        // 设置动态状态, 顶点输入状态, 输入装配状态等固定管线状态
+        const std::array dynamicStates{vk::DynamicState::eViewport, vk::DynamicState::eScissor};
+        [[maybe_unused]] vk::PipelineDynamicStateCreateInfo dynamicStateInfo{
+            .dynamicStateCount = static_cast<uint32_t>(dynamicStates.size()),
+            .pDynamicStates = dynamicStates.data()};
+
+        [[maybe_unused]] vk::PipelineVertexInputStateCreateInfo vertexInputInfo{
+            .vertexBindingDescriptionCount = 0,
+            .pVertexBindingDescriptions = nullptr,
+            .vertexAttributeDescriptionCount = 0,
+            .pVertexAttributeDescriptions = nullptr};
+
+        [[maybe_unused]] vk::PipelineInputAssemblyStateCreateInfo inputAssemblyInfo{
+            .topology = vk::PrimitiveTopology::eTriangleList,
+            .primitiveRestartEnable = VK_FALSE};
+#ifndef NDEBUG
+        std::cout << "Prepared Dynamic State Count: " << dynamicStates.size() << '\n';
+        std::cout << "Vertex Binding Description Count: " << vertexInputInfo.vertexBindingDescriptionCount << '\n';
+        std::cout << "Vertex Attribute Description Count: " << vertexInputInfo.vertexAttributeDescriptionCount << '\n';
+        std::cout << "Primitive Topology: " << vk::to_string(inputAssemblyInfo.topology) << '\n';
+        std::cout << "Primitive Restart Enabled: " << (inputAssemblyInfo.primitiveRestartEnable ? "Yes" : "No") << '\n';
+#endif
+
+        // 设置视口状态, 光栅化状态等固定管线状态
+        [[maybe_unused]] vk::PipelineViewportStateCreateInfo viewportState{
+            .viewportCount = 1,
+            .scissorCount = 1};
+
+        [[maybe_unused]] vk::PipelineRasterizationStateCreateInfo rasterizer{
+            .depthClampEnable = VK_FALSE,
+            .rasterizerDiscardEnable = VK_FALSE,
+            .polygonMode = vk::PolygonMode::eFill,
+            .cullMode = vk::CullModeFlagBits::eBack,
+            .frontFace = vk::FrontFace::eClockwise, // 当前顶点经过正高度 Viewport 变换后呈顺时针绕序
+            .depthBiasEnable = VK_FALSE,
+            .lineWidth = 1.0f};
+#ifndef NDEBUG
+        std::cout << "Prepared Viewport Count: " << viewportState.viewportCount << '\n';
+        std::cout << "Prepared Scissor Count: " << viewportState.scissorCount << '\n';
+        std::cout << "Polygon Mode: " << vk::to_string(rasterizer.polygonMode) << '\n';
+        std::cout << "Cull Mode: " << vk::to_string(rasterizer.cullMode) << '\n';
+        std::cout << "Front Face: " << vk::to_string(rasterizer.frontFace) << '\n';
+        std::cout << "Depth Clamp Enabled: " << (rasterizer.depthClampEnable ? "Yes" : "No") << '\n';
+        std::cout << "Rasterizer Discard Enabled: " << (rasterizer.rasterizerDiscardEnable ? "Yes" : "No") << '\n';
+        std::cout << "Depth Bias Enabled: " << (rasterizer.depthBiasEnable ? "Yes" : "No") << '\n';
+        std::cout << "Line Width: " << rasterizer.lineWidth << '\n';
+#endif
+
+        // 设置多重采样状态, 颜色混合状态等固定管线状态
+        [[maybe_unused]] vk::PipelineMultisampleStateCreateInfo multisampling{
+            .rasterizationSamples = vk::SampleCountFlagBits::e1,
+            .sampleShadingEnable = VK_FALSE};
+
+        const vk::PipelineColorBlendAttachmentState colorBlendAttachment{
+            .blendEnable = VK_FALSE,
+            .colorWriteMask =
+                vk::ColorComponentFlagBits::eR |
+                vk::ColorComponentFlagBits::eG |
+                vk::ColorComponentFlagBits::eB |
+                vk::ColorComponentFlagBits::eA};
+
+        [[maybe_unused]] vk::PipelineColorBlendStateCreateInfo colorBlending{
+            .logicOpEnable = VK_FALSE,
+            .logicOp = vk::LogicOp::eCopy,
+            .attachmentCount = 1,
+            .pAttachments = &colorBlendAttachment};
+#ifndef NDEBUG
+        std::cout << "Rasterization Samples: " << vk::to_string(multisampling.rasterizationSamples) << '\n';
+        std::cout << "Sample Shading Enabled: " << (multisampling.sampleShadingEnable ? "Yes" : "No") << '\n';
+        std::cout << "Color Blend Enabled: " << (colorBlendAttachment.blendEnable ? "Yes" : "No") << '\n';
+        std::cout << "Color Write Mask: " << vk::to_string(colorBlendAttachment.colorWriteMask) << '\n';
+        std::cout << "Color Blend Attachment Count: " << colorBlending.attachmentCount << '\n';
+        std::cout << "Logic Op Enabled: " << (colorBlending.logicOpEnable ? "Yes" : "No") << '\n';
+#endif
+
+        // 创建 Pipeline Layout, 这里不使用 Descriptor Set 和 Push Constant
+        const vk::PipelineLayoutCreateInfo pipelineLayoutInfo{
+            .setLayoutCount = 0,
+            .pSetLayouts = nullptr,
+            .pushConstantRangeCount = 0,
+            .pPushConstantRanges = nullptr};
+
+        mPipelineLayout = vk::raii::PipelineLayout(mDevice, pipelineLayoutInfo);
+#ifndef NDEBUG
+        std::cout << "Pipeline Layout created successfully" << '\n';
+        std::cout << "Descriptor Set Layout Count: " << pipelineLayoutInfo.setLayoutCount << '\n';
+        std::cout << "Push Constant Range Count: " << pipelineLayoutInfo.pushConstantRangeCount << '\n';
 #endif
     }
 };
