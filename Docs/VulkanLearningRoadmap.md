@@ -6,8 +6,8 @@
 
 ## 从这里开始
 
-- **当前学习目标：** [03.2.2 Fixed Functions](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-2)
-- **刚完成：** [03.2.1 Shader Modules](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-1)
+- **当前学习目标：** [03.2.3 Dynamic Rendering](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-3)
+- **刚完成：** [03.2.2 Fixed Functions](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-2)
 - **当前里程碑：** M1 First Triangle — 进行中，尚未完成
 - **进度概览：** [第 6 节 · 当前进度](#current-progress)
 - **GitHub 仓库：** [BigBlack7/VKRenderer](https://github.com/BigBlack7/VKRenderer)
@@ -253,7 +253,7 @@ VKRenderer/
 
 ## 6. 当前进度
 
-**记录日期：2026-11-28。**
+**记录日期：2026-11-30。**
 
 当前按照 Khronos Vulkan Tutorial（latest）推进。
 
@@ -272,7 +272,8 @@ Phase 1 — Drawing a Triangle   [IN PROGRESS]
   03.2 Graphics Pipeline Basics [IN PROGRESS]
     03.2.0 Introduction         [COMPLETED]
     03.2.1 Shader Modules       [COMPLETED]
-    03.2.2 Fixed Functions      ← NEXT / NOT STARTED
+    03.2.2 Fixed Functions      [COMPLETED]
+    03.2.3 Dynamic Rendering   ← NEXT / NOT STARTED
 
 M1 First Triangle              [IN PROGRESS]
 ```
@@ -292,6 +293,7 @@ M1 First Triangle              [IN PROGRESS]
 - [03.1.2 Image Views](Roadmap/03-1-Presentation.md#lesson-03-1-2)：2026-11-23，理论、ImageView 创建、Subresource Range、RAII 生命周期、Debug/Release 及 GitHub Review 通过。
 - [03.2.0 Introduction](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-0)：2026-11-24，Graphics Pipeline、Programmable / Fixed-Function Stage、Pipeline State、Dynamic State 及 CPU/GPU 执行流程理论验收通过。
 - [03.2.1 Shader Modules](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-1)：2026-11-28，Slang Shader、SPIR-V、CMake 自动编译、Shader Module、RAII 生命周期、文件读取安全性、Debug/Release 及 GitHub Review 通过。
+- [03.2.2 Fixed Functions](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-2)：2026-11-30，Dynamic State、Vertex Input、Input Assembly、Viewport、Scissor、Rasterization、Multisampling、Depth/Stencil、Color Blending、Pipeline Layout、Debug/Release 及 GitHub Review 通过。
 
 **阶段里程碑：**
 
@@ -311,60 +313,57 @@ M1 First Triangle              [IN PROGRESS]
 - 当前使用的 GPU：NVIDIA GeForce RTX 4080 Laptop GPU。
 - `EnvironmentCheck` 保留为 M0 环境验证 Sandbox。
 - `HelloTriangle` 为 M1 正式实践 Sandbox。
-- 最近完成代码审查的 Commit：`777fb2de56d01e55097a74605e88ed479798e4a7`。
-- 已完成 Window Surface、Swapchain 和 Image Views。
-- 已完成 Graphics Pipeline 基础理论学习。
-- 已实现 Slang Vertex Shader 与 Fragment Shader。
-- 已建立 CMake Shader 自动编译与增量构建流程。
-- Debug / Release 分别生成 HelloTriangle.spv。
-- 已通过 spirv-val 验证和 spirv-dis 反汇编。
-- 已实现基于 EXE 所在目录的 Shader 资源定位。
-- 已实现安全的 SPIR-V 二进制文件读取。
-- 已创建局部 Vulkan-Hpp RAII Shader Module。
-- 已配置 Vertex 与 Fragment Shader Stage。
-- 已将 createGraphicsPipeline() 接入初始化流程。
-- 尚未创建 Pipeline Layout 或完整 Graphics Pipeline。
+- 最近完成代码审查的 Commit：`e119a85779257fef46c24181d7dbe1d417530c16`。
+- 已完成当前 Graphics Pipeline 所需的固定功能状态配置。
+- Viewport 与 Scissor 采用 Dynamic State。
+- 当前不使用外部 Vertex Buffer。
+- Input Assembly 采用 Triangle List。
+- Rasterizer 采用 Fill、Back Culling、Clockwise Front Face。
+- 当前采用单采样，不启用 Sample Shading。
+- 当前不使用 Depth / Stencil Attachment。
+- 已配置 Color Blend State，关闭颜色混合并允许 RGBA 写入。
+- 已创建有效的空 Pipeline Layout。
+- Pipeline Layout 由 mPipelineLayout 成员进行 RAII 管理。
+- 尚未创建完整 Graphics Pipeline。
 - 尚未录制或提交 GPU 绘制命令。
 - 当前无未解决的 P0 / P1 问题。
 
 **最近验证：**
 
-- Debug / Release Clean Build 成功。
+- Debug / Release 构建成功。
 - Debug / Release 正常运行退出码均为 0。
-- SPIR-V 编译、离线验证及反汇编成功。
-- Shader 增量编译与生成文件恢复实验通过。
-- 不同工作目录启动实验通过。
-- Shader 文件缺失异常测试通过。
-- 0、16、21 字节及错误 Magic Number 文件测试通过。
-- 已修复 readSpirv() 的缓冲区越界风险。
-- 恢复合法 SPIR-V 后回归运行正常。
+- 固定功能状态配置日志与预期一致。
+- 空 Pipeline Layout 创建成功。
+- Pipeline Layout 的 RAII 生命周期及成员声明顺序审查通过。
+- 已有 Shader 编译、文件读取及初始化流程保持正常。
 - 提供的日志中未发现新增 Validation Error。
-- 本地编译运行由开发者完成，GitHub Review 为静态代码审查。
-- 尚未进行实际 Shader GPU 执行验证。
+- GitHub Review 为静态代码审查，本地编译运行由开发者完成。
+- 尚未创建完整 Graphics Pipeline。
+- 尚未进行实际 GPU 绘制验证。
 
 **下一步：**
 
-[03.2.2 Fixed Functions](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-2)
+[03.2.3 Dynamic Rendering](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-3)
 
 官方教程：
 
-https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/02_Graphics_pipeline_basics/02_Fixed_functions.html
+https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/02_Graphics_pipeline_basics/03_Dynamic_rendering.html
 
 下一阶段重点：
 
-- Dynamic State
-- Vertex Input State
-- Input Assembly
-- Viewport 与 Scissor
-- Rasterization State
-- Multisampling State
-- Depth / Stencil State
-- Color Blending State
-- Pipeline Layout
-- Fixed-Function State 的参数、职责与生命周期
+- 传统 RenderPass / Framebuffer 模型。
+- Attachment 与 Render Target 的关系。
+- Dynamic Rendering 的设计动机。
+- Pipeline Rendering Info。
+- Color Attachment Format。
+- Pipeline 创建时的附件格式声明与实际渲染附件的区别。
+- Rendering Info 与 Rendering Attachment Info。
+- beginRendering() / endRendering() 的基本作用。
 
-继续在现有 createGraphicsPipeline() 内逐步建立管线状态配置。
-不提前创建通用 Pipeline Manager 或复杂渲染器抽象。
+继续采用 Vulkan 1.4 Dynamic Rendering 技术路线。
+不创建传统 RenderPass 和 Framebuffer 对象。
+实际 Graphics Pipeline 创建留到 03.2.4。
+实际渲染命令录制留到 Drawing 章节。
 
 **进度维护原则：**
 

@@ -36,18 +36,27 @@ constexpr bool kEnableValidationLayers = false;
 constexpr bool kEnableValidationLayers = true;
 #endif
 
-/*  OpenGL 坐标系与 Vulkan 坐标系的区别
-    OpenGL 坐标系:
-        - 左手坐标系
-        - 原点在屏幕中心
-        - X 轴向右, Y 轴向上, Z 轴垂直屏幕向外
-        - NDC 范围: [-1, 1] x [-1, 1] x [-1, 1]
-    Vulkan 坐标系:
-        - 右手坐标系
-        - 原点在屏幕左上角
-        - X 轴向右, Y 轴向下, Z 轴垂直屏幕向内
-        - NDC 范围: [-1, 1] x [-1, 1] x [0, 1]
+/*
+    OpenGL 与 Vulkan 的默认坐标约定差异:
 
+    OpenGL:
+        - NDC X, Y, Z 范围均为 [-1, 1]
+        - Window Coordinates 默认以左下角为原点
+        - X 向右, Y 向上
+
+    Vulkan:
+        - NDC X, Y 范围为 [-1, 1]
+        - NDC Z 范围为 [0, 1]
+        - Framebuffer Coordinates 以左上角为原点
+        - X 向右, Y 向下
+        - 正高度 Viewport 将 NDC Y 正方向映射向下
+        - 负高度 Viewport 可以反转 Y 方向映射
+
+    注意：
+        - 两种 API 均不强制应用采用特定的世界坐标系左右手约定
+        - NDC 与 Framebuffer Coordinates 是不同的坐标空间
+        - Front Face 由 Pipeline 状态显式指定
+        - OpenGL 和 Vulkan 均存在调整默认坐标约定的机制
 */
 
 /*

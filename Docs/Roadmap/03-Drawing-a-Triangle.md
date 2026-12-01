@@ -10,8 +10,8 @@
 
 各对象与同步逻辑必须在对应小节完成原理学习、代码实现、验证和审查，不提前整体实现。
 
-- **当前状态：** 03.0 Setup、03.1 Presentation、03.2.0 Introduction 与 03.2.1 Shader Modules 已通过验收。
-- **当前小节：** 03.2.2 Fixed Functions，尚未开始。
+- **当前状态：** 03.0 Setup、03.1 Presentation、03.2.0 Introduction、03.2.1 Shader Modules 与 03.2.2 Fixed Functions 已通过验收。
+- **当前小节：** 03.2.3 Dynamic Rendering，尚未开始。
 - **里程碑：** M1 First Triangle，进行中，尚未完成。
 - **工程入口：** `Sandbox/HelloTriangle/Main.cpp`。
 - **当前约束：** 继续使用最小必要架构，不提前建立通用 RHI 或 Renderer Manager。
@@ -22,7 +22,7 @@
 |---|---|---|
 | [03.0 Setup](03-0-Setup.md) | Base Code、Instance、Validation Layers、Physical/Logical Device | 全部完成 |
 | [03.1 Presentation](03-1-Presentation.md) | Surface、Swapchain、Image Views | 全部完成 |
-| [03.2 Graphics Pipeline Basics](03-2-Graphics-Pipeline-Basics.md) | Shader、固定功能、Dynamic Rendering、Pipeline | Introduction、Shader Modules 已完成；Fixed Functions 下一步 |
+| [03.2 Graphics Pipeline Basics](03-2-Graphics-Pipeline-Basics.md) | Shader、固定功能、Dynamic Rendering、Pipeline | Introduction、Shader Modules、Fixed Functions 已完成；Dynamic Rendering 下一步 |
 | [03.3 Drawing](03-3-Drawing.md) | Command Buffer、提交与呈现、Frames in Flight | 待开始 |
 | [03.4 Swap Chain Recreation](03-4-Swap-Chain-Recreation.md) | Resize、资源重建及生命周期 | 待开始 |
 
@@ -40,21 +40,19 @@
 - [03.1.2 Image Views](03-1-Presentation.md#lesson-03-1-2)
 - [03.2.0 Introduction](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-0)
 - [03.2.1 Shader Modules](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-1)
+- [03.2.2 Fixed Functions](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-2)
 
 **下一小节：**
 
-- [03.2.2 Fixed Functions](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-2)
+- [03.2.3 Dynamic Rendering](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-3)
 
 **最近代码审查：**
 
-- Shader 与 CMake 初步实现 Commit：
-  `d779dd6e600edd9d9a8b5b96d1d09bb5556eec66`
-- Shader Module 实现 Commit：
-  `2f3b71d3f00e903b340e8dc9d599e0e5b50e36a8`
-- Shader Module 修复与最终 Code Review Commit：
-  `777fb2de56d01e55097a74605e88ed479798e4a7`
-- 03.2.1 Shader Modules 全部知识单元已通过验收。
-- 文件读取安全性 P0 问题已解决。
+- Fixed Functions 与 Pipeline Layout 实现 Commit：
+  `e119a85779257fef46c24181d7dbe1d417530c16`
+- 03.2.2 Fixed Functions 四个知识单元均已通过验收。
+- 固定功能状态配置静态审查通过。
+- Pipeline Layout 创建及 RAII 生命周期审查通过。
 - 当前无未解决的 P0 / P1 问题。
 
 ## 当前工程状态
@@ -87,7 +85,19 @@
 - Shader Module 局部 RAII 生命周期正确。
 - Shader 文件缺失及损坏文件测试通过。
 - Debug / Release 构建运行正常。
-- 尚未创建 Pipeline Layout 或完整 Graphics Pipeline。
+- 已完成当前三角形所需的固定功能状态配置。
+- 已配置 Dynamic State、Vertex Input、Input Assembly。
+- 已配置 Viewport、Scissor、Rasterization State。
+- 已配置 Multisample State 与 Color Blend State。
+- 当前采用单采样，不使用深度或模板附件。
+- 已创建 Vulkan-Hpp RAII Pipeline Layout。
+- 当前 Pipeline Layout 不包含 Descriptor Set Layout 或 Push Constant Range。
+- Pipeline Layout 在 Logical Device 之前销毁。
+- 尚未创建完整 Graphics Pipeline。
+- 尚未创建 Command Pool 或 Command Buffer。
+- 尚未执行 Image Layout Transition。
+- 尚未执行 Acquire、Render 或 Present。
+- 当前无未解决的 P0 / P1 问题。
 
 ## 03.1 Presentation 阶段总结
 

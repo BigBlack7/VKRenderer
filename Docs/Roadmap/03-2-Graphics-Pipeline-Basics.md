@@ -340,18 +340,240 @@ A、B、C、D 四个知识单元的原理题及必要补充题完成验收。
 
 ## 03.2.2 — Fixed Functions
 
-- [ ] Vertex Input State
-- [ ] Input Assembly
-- [ ] Viewport
-- [ ] Scissor
-- [ ] Rasterizer
-- [ ] Multisampling State
-- [ ] Depth / Stencil State
-- [ ] Color Blend State
-- [ ] Dynamic State
-- [ ] Pipeline Layout
+- [x] Vertex Input State
+  - 理解 Vertex Binding Description
+  - 理解 Vertex Attribute Description
+  - 区分 Binding 与 Location
+  - 理解 Size、Stride、Offset 与 Input Rate
+  - 理解 sizeof() 与 offsetof() 的使用
+  - 理解 C++ 结构体 Padding 对顶点数据布局的影响
+  - 理解当前 Shader 不需要外部 Vertex Buffer 的原因
+  - 正确配置空 Vertex Input State
+- [x] Input Assembly
+  - 理解 Primitive Topology
+  - 理解 Point List、Line List、Line Strip
+  - 理解 Triangle List 与 Triangle Strip
+  - 理解非索引绘制与索引绘制的基本区别
+  - 理解 Primitive Restart 的作用
+  - 当前采用 Triangle List 并关闭 Primitive Restart
+- [x] Viewport
+  - 理解 NDC 到 Framebuffer 的坐标映射
+  - 理解 Viewport Offset、Width、Height
+  - 理解 minDepth 与 maxDepth
+  - 理解正高度与负高度 Viewport 的区别
+  - 理解 Viewport 高度符号与顶点绕序的关系
+  - 区分窗口逻辑尺寸与 Swapchain Image 尺寸
+- [x] Scissor
+  - 理解 Scissor Test 的作用
+  - 理解 offset 与 extent
+  - 理解左闭右开的矩形边界
+  - 区分 Viewport、Scissor 与 Attachment Clear
+  - 理解禁止写入不等于清除已有颜色
+- [x] Rasterizer
+  - 理解 Rasterization 与 Sample Coverage
+  - 理解 Polygon Mode 与 Primitive Topology 的区别
+  - 理解 Fill、Line、Point 模式
+  - 理解 Front Face 与 Vertex Winding Order
+  - 理解 Back-Face Culling
+  - 理解 Depth Clamp
+  - 理解 Rasterizer Discard
+  - 理解 Depth Bias 与 Line Width
+  - 理解 fillModeNonSolid、depthClamp、wideLines 等 Feature 约束
+- [x] Multisampling State
+  - 理解 Aliasing 与 Anti-Aliasing
+  - 理解 MSAA 与 SSAA 的区别
+  - 区分 Sample Coverage 与 Sample Shading
+  - 理解多采样颜色附件与 Resolve
+  - 理解设备采样数量限制与附件兼容性
+  - 当前采用单采样并关闭 Sample Shading
+- [x] Depth / Stencil State
+  - 理解 Depth Buffer 与 Depth Attachment
+  - 区分 Depth Test 与 Depth Write
+  - 理解 Depth Compare Operation
+  - 理解 Early Fragment Tests 的基本概念
+  - 理解 Stencil Buffer 与 Stencil Test
+  - 区分 Stencil 与 Scissor
+  - 理解 Stencil Compare、Mask 与更新操作
+  - 当前没有深度或模板附件，暂不创建对应状态
+- [x] Color Blend State
+  - 区分 Source Color 与 Destination Color
+  - 理解 Blend Factor 与 Blend Operation
+  - 理解 RGB 与 Alpha 独立混合
+  - 理解 Alpha Blending 公式
+  - 理解 Color Write Mask
+  - 理解未启用写入的通道保留已有值
+  - 理解 Logic Operation
+  - 区分 Color Attachment Count 与 Swapchain Image Count
+  - 理解 sRGB 颜色编码与线性空间混合
+- [x] Dynamic State
+  - 区分 Static State 与 Dynamic State
+  - 理解动态状态与 Command Buffer 的关系
+  - 区分动态状态的具体值与状态数量
+  - 区分 eViewport 与 eViewportWithCount
+  - 区分 eScissor 与 eScissorWithCount
+  - 理解 Dynamic State 不会修改已经创建的 Pipeline 对象
+  - 当前将 Viewport 和 Scissor 声明为动态状态
+- [x] Pipeline Layout
+  - 理解 Shader 程序与运行时数据解耦
+  - 区分 Descriptor、Descriptor Set、Descriptor Set Layout
+  - 理解 Descriptor Type 与 Shader Stage 访问约束
+  - 区分 Set、Binding、Location 等接口编号
+  - 理解 Uniform Buffer 的基本用途
+  - 理解 Push Constants 的作用与容量限制
+  - 理解 Pipeline Layout 的资源接口描述职责
+  - 初步理解 Pipeline Layout Compatibility
+  - 区分 Pipeline Layout 与 Graphics Pipeline
+  - 使用 Vulkan-Hpp RAII 创建空 Pipeline Layout
+  - 理解 Pipeline Layout 与 Logical Device 的生命周期关系
 
----
+**实践：**
+
+完成第一个 Graphics Pipeline 所需的固定功能状态配置，
+并创建有效的空 Pipeline Layout。
+
+本小节划分为四个知识单元：
+
+- 03.2.2-A — Dynamic State & Vertex Input
+- 03.2.2-B — Viewport & Rasterization
+- 03.2.2-C — Fragment Operations
+- 03.2.2-D — Pipeline Layout
+
+四个知识单元均已通过验收。
+
+**已完成实现：**
+
+在 `Sandbox/HelloTriangle/Main.cpp` 的
+`createGraphicsPipeline()` 中完成：
+
+- `vk::PipelineDynamicStateCreateInfo`
+- `vk::PipelineVertexInputStateCreateInfo`
+- `vk::PipelineInputAssemblyStateCreateInfo`
+- `vk::PipelineViewportStateCreateInfo`
+- `vk::PipelineRasterizationStateCreateInfo`
+- `vk::PipelineMultisampleStateCreateInfo`
+- `vk::PipelineColorBlendAttachmentState`
+- `vk::PipelineColorBlendStateCreateInfo`
+- `vk::PipelineLayoutCreateInfo`
+- `vk::raii::PipelineLayout`
+
+当前不创建 `vk::PipelineDepthStencilStateCreateInfo`，
+因为尚未引入深度或模板附件。
+
+**当前管线状态配置：**
+
+| 状态 | 配置 |
+|---|---|
+| Shader Stages | Vertex / Fragment |
+| Dynamic State | Viewport / Scissor |
+| Vertex Binding Count | 0 |
+| Vertex Attribute Count | 0 |
+| Primitive Topology | TriangleList |
+| Primitive Restart | Disabled |
+| Viewport Count | 1 |
+| Scissor Count | 1 |
+| Polygon Mode | Fill |
+| Cull Mode | Back |
+| Front Face | Clockwise |
+| Depth Clamp | Disabled |
+| Rasterizer Discard | Disabled |
+| Depth Bias | Disabled |
+| Line Width | 1.0f |
+| Rasterization Samples | 1 |
+| Sample Shading | Disabled |
+| Depth / Stencil State | 暂不创建 |
+| Color Blending | Disabled |
+| Color Write Mask | RGBA |
+| Color Attachment Count | 1 |
+| Logic Operation | Disabled |
+| Descriptor Set Layout Count | 0 |
+| Push Constant Range Count | 0 |
+
+**资源所有权与生命周期：**
+
+- Shader Module 继续作为局部 RAII 对象管理。
+- 固定功能 CreateInfo 保存在 createGraphicsPipeline() 局部作用域。
+- CreateInfo 引用的数组及其他结构体在创建 Pipeline 时必须保持有效。
+- 使用 std::array 保存固定数量的 Shader Stages 和 Dynamic States。
+- 新增成员变量 `mPipelineLayout`。
+- Pipeline Layout 由 Logical Device 创建。
+- Pipeline Layout 由 Vulkan-Hpp RAII 管理。
+- mPipelineLayout 声明在 mDevice 之后。
+- Application 析构时，Pipeline Layout 先于 Logical Device 销毁。
+- 不额外引入 Pipeline Manager、Descriptor Manager 或通用 RHI。
+- 当前没有 GPU 绘制提交，暂不新增 GPU 完成同步逻辑。
+
+**原理理解验收：**
+
+四个知识单元的原理题及必要补充题均已通过。
+
+重点纠正并理解：
+
+1. Vertex Attribute Size 与 Offset 的区别。
+2. Stride 与 Offset 如何共同确定顶点属性地址。
+3. Scissor 矩形边界的左闭右开规则。
+4. Scissor 不会主动清除矩形外的颜色。
+5. Viewport 方向反转对顶点绕序的影响。
+6. Front Face 是应用显式配置的状态。
+7. MSAA 覆盖采样、Shader Invocation 与 Resolve 的区别。
+8. Depth Test 与 Depth Write 的区别。
+9. Color Blending 与 Color Write Mask 的区别。
+10. Swapchain Image Count 与 Color Attachment Count 的区别。
+11. Descriptor Set Layout 与 Descriptor Set 的区别。
+12. Pipeline Layout 与 Graphics Pipeline 的区别。
+13. Vulkan RAII 资源所有权与 GPU 执行同步的区别。
+
+**本地编译与运行验证（2026-11-29 至 2026-11-30）：**
+
+- 四个知识单元的 Debug / Release 构建均成功。
+- Debug / Release 正常运行退出码均为 0。
+- 所有固定功能状态的 Debug 日志与预期一致。
+- 空 Pipeline Layout 创建成功。
+- Descriptor Set Layout Count 为 0。
+- Push Constant Range Count 为 0。
+- 已有 Instance、Device、Swapchain 和 ImageView 初始化正常。
+- Shader 增量编译机制保持正常。
+- 提供的日志中未发现新增 Validation Error。
+- 本地构建与运行由开发者完成。
+- GitHub Review 为静态代码审查。
+- 当前尚未创建完整 Graphics Pipeline。
+- 尚未验证固定功能状态在实际 GPU 绘制中的行为。
+
+**GitHub Code Review：**
+
+最终实现 Commit：
+
+`e119a85779257fef46c24181d7dbe1d417530c16`
+
+审查结果：
+
+- A / B / C / D 四个知识单元实现正确。
+- Pipeline Layout 创建参数正确。
+- mPipelineLayout 成员声明与 RAII 析构顺序正确。
+- CreateInfo 及其引用的数据生命周期正确。
+- 上一小节文档锚点错误已修复。
+- 已使用标准 C++ CTAD，移除 MSVC 特有的整数后缀。
+- Front Face 绕序注释已修正。
+- OpenGL / Vulkan 坐标系比较注释仍需完善，属于非阻断性问题。
+- 无未解决的 P0 / P1 问题。
+
+**最终验收结论（2026-11-30）：**
+
+- Dynamic State 理论与实现通过。
+- Vertex Input 与 Input Assembly 理论与实现通过。
+- Viewport、Scissor、Rasterization 理论与实现通过。
+- Multisampling、Depth / Stencil 理论通过。
+- Color Blending 与 Color Write Mask 理论与实现通过。
+- Pipeline Layout 理论与创建验证通过。
+- RAII 生命周期审查通过。
+- Debug / Release 本地验证通过。
+- GitHub Code Review 通过。
+- 无未解决的 P0 / P1 问题。
+
+**小节状态：已完成。**
+
+**下一小节：**
+
+03.2.3 — Dynamic Rendering
 
 <a id="lesson-03-2-3"></a>
 
