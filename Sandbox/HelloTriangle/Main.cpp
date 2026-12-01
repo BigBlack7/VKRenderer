@@ -116,6 +116,7 @@ private:
     vk::Extent2D mSwapChainExtent{};
 
     vk::raii::PipelineLayout mPipelineLayout{nullptr};
+    vk::raii::Pipeline mGraphicsPipeline{nullptr};
 
     // ========================Member functions========================
 public:
@@ -817,8 +818,8 @@ private:
         std::cout << "Push Constant Range Count: " << pipelineLayoutInfo.pushConstantRangeCount << '\n';
 #endif
 
-        // 使用 StructureChain 创建 Graphics Pipeline, 采用 Dynamic Rendering, 不使用传统 RenderPass
-        [[maybe_unused]] vk::StructureChain<vk::GraphicsPipelineCreateInfo, vk::PipelineRenderingCreateInfo> pipelineCreateInfoChain = {
+        // 使用 StructureChain 组装 Graphics Pipeline 创建参数, 采用 Dynamic Rendering, 不使用传统 RenderPass
+        vk::StructureChain<vk::GraphicsPipelineCreateInfo, vk::PipelineRenderingCreateInfo> pipelineCreateInfoChain = {
             // Graphics Pipeline Create Info
             {.stageCount = static_cast<uint32_t>(shaderStages.size()),
              .pStages = shaderStages.data(),
@@ -849,6 +850,11 @@ private:
         std::cout << "Stencil Attachment Format: " << vk::to_string(renderingInfo.stencilAttachmentFormat) << '\n';
         std::cout << "Traditional RenderPass Used: " << (graphicsInfo.renderPass ? "Yes" : "No") << '\n';
         std::cout << "Pipeline Rendering Info Linked: " << (graphicsInfo.pNext == &renderingInfo ? "Yes" : "No") << '\n';
+#endif
+
+        mGraphicsPipeline = vk::raii::Pipeline(mDevice, nullptr, pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
+#ifndef NDEBUG
+        std::cout << "Graphics Pipeline created successfully\n";
 #endif
     }
 };
