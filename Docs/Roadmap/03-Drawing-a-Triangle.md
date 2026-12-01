@@ -10,8 +10,8 @@
 
 各对象与同步逻辑必须在对应小节完成原理学习、代码实现、验证和审查，不提前整体实现。
 
-- **当前状态：** 03.0 Setup、03.1 Presentation、03.2.0 Introduction、03.2.1 Shader Modules 与 03.2.2 Fixed Functions 已通过验收。
-- **当前小节：** 03.2.3 Dynamic Rendering，尚未开始。
+- **当前状态：** 03.0 Setup、03.1 Presentation、03.2.0 Introduction、03.2.1 Shader Modules、03.2.2 Fixed Functions 与 03.2.3 Dynamic Rendering 已通过验收。
+- **当前小节：** 03.2.4 Graphics Pipeline Creation，尚未开始。
 - **里程碑：** M1 First Triangle，进行中，尚未完成。
 - **工程入口：** `Sandbox/HelloTriangle/Main.cpp`。
 - **当前约束：** 继续使用最小必要架构，不提前建立通用 RHI 或 Renderer Manager。
@@ -22,9 +22,10 @@
 |---|---|---|
 | [03.0 Setup](03-0-Setup.md) | Base Code、Instance、Validation Layers、Physical/Logical Device | 全部完成 |
 | [03.1 Presentation](03-1-Presentation.md) | Surface、Swapchain、Image Views | 全部完成 |
-| [03.2 Graphics Pipeline Basics](03-2-Graphics-Pipeline-Basics.md) | Shader、固定功能、Dynamic Rendering、Pipeline | Introduction、Shader Modules、Fixed Functions 已完成；Dynamic Rendering 下一步 |
+| [03.2 Graphics Pipeline Basics](03-2-Graphics-Pipeline-Basics.md) | Shader、固定功能、Dynamic Rendering、Pipeline | Introduction、Shader Modules、Fixed Functions、Dynamic Rendering 已完成；Graphics Pipeline Creation 下一步 |
 | [03.3 Drawing](03-3-Drawing.md) | Command Buffer、提交与呈现、Frames in Flight | 待开始 |
 | [03.4 Swap Chain Recreation](03-4-Swap-Chain-Recreation.md) | Resize、资源重建及生命周期 | 待开始 |
+
 
 ## 当前课程位置
 
@@ -41,18 +42,20 @@
 - [03.2.0 Introduction](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-0)
 - [03.2.1 Shader Modules](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-1)
 - [03.2.2 Fixed Functions](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-2)
+- [03.2.3 Dynamic Rendering](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-3)
 
 **下一小节：**
 
-- [03.2.3 Dynamic Rendering](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-3)
+- [03.2.4 Graphics Pipeline Creation](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)
 
 **最近代码审查：**
 
-- Fixed Functions 与 Pipeline Layout 实现 Commit：
-  `e119a85779257fef46c24181d7dbe1d417530c16`
-- 03.2.2 Fixed Functions 四个知识单元均已通过验收。
-- 固定功能状态配置静态审查通过。
-- Pipeline Layout 创建及 RAII 生命周期审查通过。
+- Dynamic Rendering 实现 Commit：
+  `3e7cca3ebd41b223f6b35c99cb182b149de7deae`
+- 03.2.3 Dynamic Rendering 理论与实践验收通过。
+- Pipeline Rendering CreateInfo 配置正确。
+- Graphics Pipeline CreateInfo 组装正确。
+- StructureChain 与资源生命周期审查通过。
 - 当前无未解决的 P0 / P1 问题。
 
 ## 当前工程状态
@@ -93,11 +96,13 @@
 - 已创建 Vulkan-Hpp RAII Pipeline Layout。
 - 当前 Pipeline Layout 不包含 Descriptor Set Layout 或 Push Constant Range。
 - Pipeline Layout 在 Logical Device 之前销毁。
-- 尚未创建完整 Graphics Pipeline。
-- 尚未创建 Command Pool 或 Command Buffer。
-- 尚未执行 Image Layout Transition。
-- 尚未执行 Acquire、Render 或 Present。
-- 当前无未解决的 P0 / P1 问题。
+- 已完成 Dynamic Rendering 配置。
+- 已启用 Logical Device 的 dynamicRendering Feature。
+- 已完成 Pipeline Rendering CreateInfo。
+- 已通过 StructureChain 组装 Graphics Pipeline 创建参数。
+- Pipeline 颜色附件格式与 Swapchain Format 一致。
+- 当前不创建传统 RenderPass 与 Framebuffer 对象。
+- 尚未实际创建 Graphics Pipeline。
 
 ## 03.1 Presentation 阶段总结
 

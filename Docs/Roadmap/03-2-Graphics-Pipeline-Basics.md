@@ -581,11 +581,167 @@ A、B、C、D 四个知识单元的原理题及必要补充题完成验收。
 
 ## 03.2.3 — Dynamic Rendering
 
-- [ ] 传统 RenderPass / Framebuffer 模型
-- [ ] Dynamic Rendering 的意义
-- [ ] Pipeline Rendering Info
-- [ ] Attachment Format
-- [ ] `beginRendering` / `endRendering`
+- [x] 传统 RenderPass / Framebuffer 模型
+  - 理解 Image、ImageView、Attachment 与 Render Target 的区别
+  - 理解传统 RenderPass 的职责
+  - 理解 Attachment Description
+  - 理解 Subpass 与 Subpass Dependency 的基本概念
+  - 理解传统 Framebuffer 与实际 ImageView 的关联
+  - 理解 VkFramebuffer 对象与 Framebuffer 坐标概念的区别
+- [x] Dynamic Rendering 的意义
+  - 理解 Vulkan 1.3 核心 Dynamic Rendering
+  - 理解附件格式与实际附件实例的分离
+  - 理解不再需要传统 RenderPass 和 Framebuffer 对象的原因
+  - 区分 Dynamic Rendering 与 Dynamic State
+  - 理解不同 Swapchain Image 可以复用同一个 Graphics Pipeline
+  - 理解附件格式变化对 Pipeline 兼容性的影响
+  - 理解 Dynamic Rendering 不会自动完成图像布局转换与同步
+- [x] Pipeline Rendering Info
+  - 理解 vk::PipelineRenderingCreateInfo
+  - 理解 viewMask 与 Multiview 的基本关系
+  - 理解 colorAttachmentCount
+  - 理解 pColorAttachmentFormats
+  - 理解 depthAttachmentFormat 与 stencilAttachmentFormat
+  - 使用 vk::StructureChain 连接 GraphicsPipelineCreateInfo 与 PipelineRenderingCreateInfo
+  - 理解 pNext 扩展链及其生命周期
+  - 完成 Graphics Pipeline 创建参数的整体组装
+- [x] Attachment Format
+  - 使用实际选择的 Swapchain Format
+  - 区分 vk::Format 与 vk::ColorSpaceKHR
+  - 保持 Swapchain、ImageView 与 Pipeline 声明的颜色附件格式一致
+  - 区分 Color Attachment Count 与 Swapchain Image Count
+  - 理解 vk::Format::eUndefined 与 vk::ImageLayout::eUndefined 的区别
+  - 理解附件格式、采样数量与 Pipeline 兼容性
+- [x] `beginRendering` / `endRendering`
+  - 理解 vk::RenderingAttachmentInfo 的职责
+  - 理解 vk::RenderingInfo 的职责
+  - 理解 Render Area
+  - 理解 Attachment Load Operation 与 Store Operation
+  - 理解实际 ImageView 在命令录制时指定
+  - 理解 imageLayout 成员不会自动执行布局转换
+  - 区分 Command Buffer Recording、Queue Submission 与 GPU Execution
+  - 实际渲染命令录制留到 03.3 Drawing 章节
+
+**实践：**
+
+采用 Vulkan 1.4 Dynamic Rendering 技术路线，
+完成第一个 Graphics Pipeline 的创建参数组装。
+
+**已完成实现：**
+
+在 `Sandbox/HelloTriangle/Main.cpp` 的
+`createGraphicsPipeline()` 中：
+
+- 新增 `vk::StructureChain<vk::GraphicsPipelineCreateInfo, vk::PipelineRenderingCreateInfo>`。
+- 将两个 Shader Stage 纳入 Graphics Pipeline CreateInfo。
+- 将此前完成的固定功能状态纳入 Graphics Pipeline CreateInfo。
+- 使用有效的 mPipelineLayout 句柄。
+- 将 renderPass 设置为 nullptr。
+- 将 pDepthStencilState 设置为 nullptr。
+- 使用实际 Swapchain Format 作为颜色附件格式。
+- 使用 StructureChain 自动建立 pNext 扩展链。
+- 输出 Dynamic Rendering 配置及扩展链检查日志。
+- 暂未调用 Graphics Pipeline 创建 API。
+
+**当前 Dynamic Rendering 配置：**
+
+| 成员 | 配置 |
+|---|---|
+| renderPass | nullptr |
+| viewMask | 0 |
+| colorAttachmentCount | 1 |
+| pColorAttachmentFormats | &mSwapChainSurfaceFormat.format |
+| Color Attachment Format | B8G8R8A8Srgb |
+| Depth Attachment Format | Undefined |
+| Stencil Attachment Format | Undefined |
+| Rasterization Samples | 1 |
+| Pipeline Layout | 有效的空 Pipeline Layout |
+
+**设备 Feature：**
+
+- Physical Device 已检查 dynamicRendering 支持情况。
+- Logical Device 已通过 PhysicalDeviceVulkan13Features 启用 dynamicRendering。
+- 当前使用 Vulkan 核心 Dynamic Rendering API。
+- 无需额外启用 VK_KHR_dynamic_rendering 扩展。
+
+**资源所有权与生命周期：**
+
+- StructureChain 保存于 createGraphicsPipeline() 局部作用域。
+- StructureChain 管理内部结构体之间的 pNext 链接。
+- StructureChain 不拥有外部数组、Shader Module 或 Pipeline Layout。
+- 所有被引用的局部状态结构体在 Pipeline 创建调用期间必须保持有效。
+- 颜色附件格式引用 mSwapChainSurfaceFormat.format。
+- Shader Module 继续由局部 RAII 对象管理。
+- Pipeline Layout 继续由 mPipelineLayout 成员管理。
+- 当前不创建传统 RenderPass 或 Framebuffer 对象。
+- 不提前引入 RenderPass Manager 或 Render Graph。
+
+**原理理解验收（2026-12-01）：**
+
+四道原理题通过。
+
+已理解：
+
+1. 传统 RenderPass 与 Framebuffer 的职责区别。
+2. Dynamic Rendering 的设计动机与现代 Vulkan 技术路线。
+3. 附件格式与实际 ImageView 的区别。
+4. 同格式 Swapchain Image 可以复用 Graphics Pipeline。
+5. 动态 Viewport 与 Scissor 下，仅尺寸变化通常无需重建 Pipeline。
+6. 附件格式变化时需要使用兼容的 Graphics Pipeline。
+7. Pipeline Layout 与 Pipeline Rendering Info 的职责区别。
+8. LoadOp、StoreOp 与 Render Area 的基本关系。
+9. Dynamic Rendering 不会自动执行 Image Layout Transition。
+10. 命令录制、队列提交、GPU 执行与 GPU 完成是不同阶段。
+
+**本地编译与运行验证（2026-12-01）：**
+
+- Debug / Release 构建成功。
+- Debug / Release 正常运行退出码均为 0。
+- Shader Module 创建成功。
+- Pipeline Layout 创建成功。
+- Dynamic Rendering Color Attachment Count 为 1。
+- Color Attachment Format 为 B8G8R8A8Srgb。
+- Depth / Stencil Attachment Format 为 Undefined。
+- Traditional RenderPass Used 为 No。
+- Pipeline Rendering Info Linked 为 Yes。
+- 提供的日志中未发现新增 Validation Error。
+- 尚未实际调用 vkCreateGraphicsPipelines()。
+- 尚未进行实际 GPU 绘制验证。
+- 本地编译运行由开发者完成，GitHub Review 为静态代码审查。
+
+**GitHub Code Review：**
+
+最终实现 Commit：
+
+`3e7cca3ebd41b223f6b35c99cb182b149de7deae`
+
+审查结果：
+
+- Graphics Pipeline CreateInfo 组装正确。
+- Pipeline Rendering CreateInfo 配置正确。
+- StructureChain 与 pNext 链接正确。
+- 所有被引用的 CreateInfo 与资源生命周期正确。
+- Swapchain、ImageView 与 Pipeline 附件格式来源一致。
+- Dynamic Rendering Feature 已正确查询并启用。
+- 上一小节的 Markdown 章节分隔符已修复。
+- 存在少量非阻断性的注释及 maybe_unused 清理建议。
+- 无未解决的 P0 / P1 问题。
+
+**最终验收结论（2026-12-01）：**
+
+- Dynamic Rendering 理论理解通过。
+- Pipeline Rendering Info 配置通过。
+- Graphics Pipeline 创建参数组装通过。
+- StructureChain 与生命周期审查通过。
+- Debug / Release 本地验证通过。
+- GitHub Code Review 通过。
+- 无未解决的 P0 / P1 问题。
+
+**小节状态：已完成。**
+
+**下一小节：**
+
+03.2.4 — Conclusion / Graphics Pipeline Creation
 
 ---
 

@@ -730,17 +730,17 @@ private:
 
         // 设置动态状态, 顶点输入状态, 输入装配状态等固定管线状态
         const std::array dynamicStates{vk::DynamicState::eViewport, vk::DynamicState::eScissor};
-        [[maybe_unused]] vk::PipelineDynamicStateCreateInfo dynamicStateInfo{
+        vk::PipelineDynamicStateCreateInfo dynamicStateInfo{
             .dynamicStateCount = static_cast<uint32_t>(dynamicStates.size()),
             .pDynamicStates = dynamicStates.data()};
 
-        [[maybe_unused]] vk::PipelineVertexInputStateCreateInfo vertexInputInfo{
+        vk::PipelineVertexInputStateCreateInfo vertexInputInfo{
             .vertexBindingDescriptionCount = 0,
             .pVertexBindingDescriptions = nullptr,
             .vertexAttributeDescriptionCount = 0,
             .pVertexAttributeDescriptions = nullptr};
 
-        [[maybe_unused]] vk::PipelineInputAssemblyStateCreateInfo inputAssemblyInfo{
+        vk::PipelineInputAssemblyStateCreateInfo inputAssemblyInfo{
             .topology = vk::PrimitiveTopology::eTriangleList,
             .primitiveRestartEnable = VK_FALSE};
 #ifndef NDEBUG
@@ -752,11 +752,11 @@ private:
 #endif
 
         // 设置视口状态, 光栅化状态等固定管线状态
-        [[maybe_unused]] vk::PipelineViewportStateCreateInfo viewportState{
+        vk::PipelineViewportStateCreateInfo viewportState{
             .viewportCount = 1,
             .scissorCount = 1};
 
-        [[maybe_unused]] vk::PipelineRasterizationStateCreateInfo rasterizer{
+        vk::PipelineRasterizationStateCreateInfo rasterizer{
             .depthClampEnable = VK_FALSE,
             .rasterizerDiscardEnable = VK_FALSE,
             .polygonMode = vk::PolygonMode::eFill,
@@ -777,7 +777,7 @@ private:
 #endif
 
         // 设置多重采样状态, 颜色混合状态等固定管线状态
-        [[maybe_unused]] vk::PipelineMultisampleStateCreateInfo multisampling{
+        vk::PipelineMultisampleStateCreateInfo multisampling{
             .rasterizationSamples = vk::SampleCountFlagBits::e1,
             .sampleShadingEnable = VK_FALSE};
 
@@ -789,7 +789,7 @@ private:
                 vk::ColorComponentFlagBits::eB |
                 vk::ColorComponentFlagBits::eA};
 
-        [[maybe_unused]] vk::PipelineColorBlendStateCreateInfo colorBlending{
+        vk::PipelineColorBlendStateCreateInfo colorBlending{
             .logicOpEnable = VK_FALSE,
             .logicOp = vk::LogicOp::eCopy,
             .attachmentCount = 1,
@@ -817,7 +817,7 @@ private:
         std::cout << "Push Constant Range Count: " << pipelineLayoutInfo.pushConstantRangeCount << '\n';
 #endif
 
-        // 使用 StructureChain 创建 Graphics Pipeline, 这里不使用 Render Pass, 而是使用 Dynamic Rendering
+        // 使用 StructureChain 创建 Graphics Pipeline, 采用 Dynamic Rendering, 不使用传统 RenderPass
         [[maybe_unused]] vk::StructureChain<vk::GraphicsPipelineCreateInfo, vk::PipelineRenderingCreateInfo> pipelineCreateInfoChain = {
             // Graphics Pipeline Create Info
             {.stageCount = static_cast<uint32_t>(shaderStages.size()),
