@@ -575,6 +575,8 @@ A、B、C、D 四个知识单元的原理题及必要补充题完成验收。
 
 03.2.3 — Dynamic Rendering
 
+---
+
 <a id="lesson-03-2-3"></a>
 
 ## 03.2.3 — Dynamic Rendering

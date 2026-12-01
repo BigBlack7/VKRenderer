@@ -816,6 +816,40 @@ private:
         std::cout << "Descriptor Set Layout Count: " << pipelineLayoutInfo.setLayoutCount << '\n';
         std::cout << "Push Constant Range Count: " << pipelineLayoutInfo.pushConstantRangeCount << '\n';
 #endif
+
+        // 使用 StructureChain 创建 Graphics Pipeline, 这里不使用 Render Pass, 而是使用 Dynamic Rendering
+        [[maybe_unused]] vk::StructureChain<vk::GraphicsPipelineCreateInfo, vk::PipelineRenderingCreateInfo> pipelineCreateInfoChain = {
+            // Graphics Pipeline Create Info
+            {.stageCount = static_cast<uint32_t>(shaderStages.size()),
+             .pStages = shaderStages.data(),
+
+             .pVertexInputState = &vertexInputInfo,
+             .pInputAssemblyState = &inputAssemblyInfo,
+             .pViewportState = &viewportState,
+             .pRasterizationState = &rasterizer,
+             .pMultisampleState = &multisampling,
+             .pDepthStencilState = nullptr,
+             .pColorBlendState = &colorBlending,
+             .pDynamicState = &dynamicStateInfo,
+
+             .layout = *mPipelineLayout,
+             .renderPass = nullptr},
+            // Pipeline Rendering Create Info
+            {.viewMask = 0,
+             .colorAttachmentCount = 1,
+             .pColorAttachmentFormats = &mSwapChainSurfaceFormat.format,
+             .depthAttachmentFormat = vk::Format::eUndefined,
+             .stencilAttachmentFormat = vk::Format::eUndefined}};
+#ifndef NDEBUG
+        const auto &renderingInfo = pipelineCreateInfoChain.get<vk::PipelineRenderingCreateInfo>();
+        const auto &graphicsInfo = pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>();
+        std::cout << "Dynamic Rendering Color Attachment Count: " << renderingInfo.colorAttachmentCount << '\n';
+        std::cout << "Color Attachment Format: " << vk::to_string(renderingInfo.pColorAttachmentFormats[0]) << '\n';
+        std::cout << "Depth Attachment Format: " << vk::to_string(renderingInfo.depthAttachmentFormat) << '\n';
+        std::cout << "Stencil Attachment Format: " << vk::to_string(renderingInfo.stencilAttachmentFormat) << '\n';
+        std::cout << "Traditional RenderPass Used: " << (graphicsInfo.renderPass ? "Yes" : "No") << '\n';
+        std::cout << "Pipeline Rendering Info Linked: " << (graphicsInfo.pNext == &renderingInfo ? "Yes" : "No") << '\n';
+#endif
     }
 };
 
