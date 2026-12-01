@@ -6,8 +6,8 @@
 
 ## 从这里开始
 
-- **当前学习目标：** [03.2.4 Graphics Pipeline Creation](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)
-- **刚完成：** [03.2.3 Dynamic Rendering](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-3)
+- **当前学习目标：** [03.3.0 Dynamic Rendering](Roadmap/03-3-Drawing.md#lesson-03-3-0)
+- **刚完成：** [03.2.4 Graphics Pipeline Creation](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)
 - **当前里程碑：** M1 First Triangle — 进行中，尚未完成
 - **进度概览：** [第 6 节 · 当前进度](#current-progress)
 - **GitHub 仓库：** [BigBlack7/VKRenderer](https://github.com/BigBlack7/VKRenderer)
@@ -269,12 +269,14 @@ Phase 1 — Drawing a Triangle   [IN PROGRESS]
     03.1.0 Window Surface      [COMPLETED]
     03.1.1 Swap Chain          [COMPLETED]
     03.1.2 Image Views         [COMPLETED]
-  03.2 Graphics Pipeline Basics [IN PROGRESS]
+  03.2 Graphics Pipeline Basics [COMPLETED]
     03.2.0 Introduction         [COMPLETED]
     03.2.1 Shader Modules       [COMPLETED]
     03.2.2 Fixed Functions      [COMPLETED]
     03.2.3 Dynamic Rendering    [COMPLETED]
-    03.2.4 Graphics Pipeline Creation ← NEXT / NOT STARTED
+    03.2.4 Graphics Pipeline Creation [COMPLETED]
+  03.3 Drawing                  [IN PROGRESS]
+    03.3.0 Dynamic Rendering    ← NEXT / NOT STARTED
 
 M1 First Triangle              [IN PROGRESS]
 ```
@@ -296,12 +298,14 @@ M1 First Triangle              [IN PROGRESS]
 - [03.2.1 Shader Modules](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-1)：2026-11-28，Slang Shader、SPIR-V、CMake 自动编译、Shader Module、RAII 生命周期、文件读取安全性、Debug/Release 及 GitHub Review 通过。
 - [03.2.2 Fixed Functions](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-2)：2026-11-30，Dynamic State、Vertex Input、Input Assembly、Viewport、Scissor、Rasterization、Multisampling、Depth/Stencil、Color Blending、Pipeline Layout、Debug/Release 及 GitHub Review 通过。
 - [03.2.3 Dynamic Rendering](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-3)：2026-12-01，Dynamic Rendering、Attachment Format、Pipeline Rendering Info、StructureChain、Graphics Pipeline 创建参数组装、Debug/Release 及 GitHub Review 通过。
+- [03.2.4 Graphics Pipeline Creation](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)：2026-12-01，Graphics Pipeline 创建、Pipeline Cache 与 Derivatives 原理、RAII 生命周期、Debug/Release Clean Build 及 GitHub Review 通过。
 
 **阶段里程碑：**
 
 - M0 Development Environment：已完成。
 - 03.0 Setup：已完成。
 - 03.1 Presentation：已完成。
+- 03.2 Graphics Pipeline Basics：已完成。
 - M1 First Triangle：进行中，尚未完成。
 
 **当前工程基线：**
@@ -315,53 +319,59 @@ M1 First Triangle              [IN PROGRESS]
 - 当前使用的 GPU：NVIDIA GeForce RTX 4080 Laptop GPU。
 - `EnvironmentCheck` 保留为 M0 环境验证 Sandbox。
 - `HelloTriangle` 为 M1 正式实践 Sandbox。
-- 最近完成代码审查的 Commit：`3e7cca3ebd41b223f6b35c99cb182b149de7deae`。
-- 已完成 Dynamic Rendering 基础理论学习。
-- Logical Device 已启用 dynamicRendering Feature。
-- 已完成 Pipeline Rendering CreateInfo 配置。
-- 已通过 StructureChain 组装完整 Graphics Pipeline CreateInfo。
-- Pipeline 颜色附件格式与实际 Swapchain Format 保持一致。
+- 最近完成代码审查的 Commit：`847b2efed075e533bb962a074ac5a77d10c99bc4`。
+- 已完成 Vulkan Instance、Device 与 Graphics/Present Queue。
+- 已完成 Surface、Swapchain 与 ImageViews。
+- 已完成 Slang Shader、SPIR-V 自动编译与安全文件读取。
+- 已完成 Shader Module 与 Shader Stage 配置。
+- 已完成全部必要固定功能状态配置。
+- 已创建有效的空 Pipeline Layout。
+- 已完成 Dynamic Rendering 配置。
+- 已成功创建第一个完整 Graphics Pipeline。
+- Pipeline Layout 与 Graphics Pipeline 由 Application 成员进行 RAII 管理。
+- Shader Module 在 Pipeline 创建完成后自动释放。
 - 当前不使用传统 RenderPass 或 Framebuffer 对象。
-- 尚未实际创建 Graphics Pipeline 对象。
+- 尚未创建 Command Pool 或 Command Buffer。
 - 尚未录制或提交 GPU 绘制命令。
+- 尚未进行实际图像呈现。
 - 当前无未解决的 P0 / P1 问题。
 
 **最近验证：**
 
-- Debug / Release 构建成功。
+- Debug / Release Clean Build 成功。
 - Debug / Release 正常运行退出码均为 0。
-- Shader Module 与 Pipeline Layout 创建成功。
-- Dynamic Rendering 附件格式配置正确。
-- StructureChain 的 pNext 链接检查通过。
-- Graphics Pipeline 创建参数静态审查通过。
+- Slang 自动编译成功。
+- Shader Module 创建成功。
+- Pipeline Layout 创建成功。
+- Dynamic Rendering 扩展链配置正确。
+- Graphics Pipeline 创建成功。
+- Pipeline 资源所有权及 RAII 生命周期审查通过。
 - 提供的日志中未发现新增 Validation Error。
 - 本地编译运行由开发者完成，GitHub Review 为静态代码审查。
-- 尚未实际调用 Graphics Pipeline 创建 API。
-- 尚未进行 GPU 绘制验证。
+- 尚未进行实际 GPU 绘制与呈现验证。
 
 **下一步：**
 
-[03.2.4 Graphics Pipeline Creation](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)
+[03.3.0 Dynamic Rendering](Roadmap/03-3-Drawing.md#lesson-03-3-0)
 
 官方教程：
 
-https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/02_Graphics_pipeline_basics/04_Conclusion.html
+https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/00_Dynamic_rendering.html
 
 下一阶段重点：
 
-- Graphics Pipeline CreateInfo 整体回顾。
-- Graphics Pipeline 的创建过程。
-- Pipeline Cache 的基本概念。
-- Pipeline Derivatives 的基本概念。
-- Vulkan-Hpp RAII Pipeline 创建。
-- Graphics Pipeline 的资源所有权与生命周期。
-- Shader Module 与 Pipeline Layout 的生命周期区别。
-- 完整 Pipeline 创建及 Vulkan Validation 验证。
+- Rendering Attachment Info。
+- Rendering Info。
+- Attachment Load / Store Operations。
+- Clear Value。
+- Render Area。
+- Image Layout 与 Image Layout Transition。
+- beginRendering() 与 endRendering()。
+- Dynamic Rendering 的命令录制流程。
 
-继续基于现有 createGraphicsPipeline() 实现。
-创建第一个完整的 Graphics Pipeline。
-不提前引入通用 Pipeline Manager。
-实际绘制命令录制留到 03.3 Drawing 章节。
+继续基于现有 HelloTriangle 实现。
+按照官方教程顺序进入 Command Buffer、同步、提交与呈现。
+不提前实现复杂资源管理系统。
 
 **进度维护原则：**
 

@@ -10,8 +10,8 @@
 
 各对象与同步逻辑必须在对应小节完成原理学习、代码实现、验证和审查，不提前整体实现。
 
-- **当前状态：** 03.0 Setup、03.1 Presentation、03.2.0 Introduction、03.2.1 Shader Modules、03.2.2 Fixed Functions 与 03.2.3 Dynamic Rendering 已通过验收。
-- **当前小节：** 03.2.4 Graphics Pipeline Creation，尚未开始。
+- **当前状态：** 03.0 Setup、03.1 Presentation 与 03.2 Graphics Pipeline Basics 已全部通过验收。
+- **当前小节：** 03.3.0 Dynamic Rendering，尚未开始。
 - **里程碑：** M1 First Triangle，进行中，尚未完成。
 - **工程入口：** `Sandbox/HelloTriangle/Main.cpp`。
 - **当前约束：** 继续使用最小必要架构，不提前建立通用 RHI 或 Renderer Manager。
@@ -22,8 +22,8 @@
 |---|---|---|
 | [03.0 Setup](03-0-Setup.md) | Base Code、Instance、Validation Layers、Physical/Logical Device | 全部完成 |
 | [03.1 Presentation](03-1-Presentation.md) | Surface、Swapchain、Image Views | 全部完成 |
-| [03.2 Graphics Pipeline Basics](03-2-Graphics-Pipeline-Basics.md) | Shader、固定功能、Dynamic Rendering、Pipeline | Introduction、Shader Modules、Fixed Functions、Dynamic Rendering 已完成；Graphics Pipeline Creation 下一步 |
-| [03.3 Drawing](03-3-Drawing.md) | Command Buffer、提交与呈现、Frames in Flight | 待开始 |
+| [03.2 Graphics Pipeline Basics](03-2-Graphics-Pipeline-Basics.md) | Shader、固定功能、Dynamic Rendering、Pipeline | 全部完成 |
+| [03.3 Drawing](03-3-Drawing.md) | Command Buffer、提交与呈现、Frames in Flight | Dynamic Rendering 下一步 |
 | [03.4 Swap Chain Recreation](03-4-Swap-Chain-Recreation.md) | Resize、资源重建及生命周期 | 待开始 |
 
 
@@ -43,19 +43,20 @@
 - [03.2.1 Shader Modules](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-1)
 - [03.2.2 Fixed Functions](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-2)
 - [03.2.3 Dynamic Rendering](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-3)
+- [03.2.4 Graphics Pipeline Creation](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)
 
 **下一小节：**
 
-- [03.2.4 Graphics Pipeline Creation](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)
+- [03.3.0 Dynamic Rendering](03-3-Drawing.md#lesson-03-3-0)
 
 **最近代码审查：**
 
-- Dynamic Rendering 实现 Commit：
-  `3e7cca3ebd41b223f6b35c99cb182b149de7deae`
-- 03.2.3 Dynamic Rendering 理论与实践验收通过。
-- Pipeline Rendering CreateInfo 配置正确。
-- Graphics Pipeline CreateInfo 组装正确。
-- StructureChain 与资源生命周期审查通过。
+- Graphics Pipeline 最终实现 Commit：
+  `847b2efed075e533bb962a074ac5a77d10c99bc4`
+- 03.2.4 Graphics Pipeline Creation 验收通过。
+- 03.2 Graphics Pipeline Basics 五个小节全部通过验收。
+- Graphics Pipeline 创建及 RAII 生命周期审查通过。
+- Debug / Release Clean Build 与运行验证通过。
 - 当前无未解决的 P0 / P1 问题。
 
 ## 当前工程状态
@@ -102,7 +103,16 @@
 - 已通过 StructureChain 组装 Graphics Pipeline 创建参数。
 - Pipeline 颜色附件格式与 Swapchain Format 一致。
 - 当前不创建传统 RenderPass 与 Framebuffer 对象。
-- 尚未实际创建 Graphics Pipeline。
+- 已创建完整 Vulkan-Hpp RAII Graphics Pipeline。
+- Graphics Pipeline 由 mGraphicsPipeline 成员管理。
+- Pipeline Layout 与 Graphics Pipeline 的资源生命周期明确。
+- 临时 Shader Module 在 Pipeline 创建完成后自动释放。
+- 当前无额外 Pipeline Cache 或 Pipeline Manager。
+- 尚未创建 Command Pool 或 Command Buffer。
+- 尚未执行 Image Layout Transition。
+- 尚未执行 Acquire、Submit 或 Present。
+- 尚未显示第一个三角形。
+- 当前无未解决的 P0 / P1 问题。
 
 ## 03.1 Presentation 阶段总结
 
@@ -129,6 +139,37 @@
 本阶段不要求实际渲染输出。
 
 **阶段状态：03.1 Presentation 已全部完成。**
+
+## 03.2 Graphics Pipeline Basics 阶段总结
+
+**验收日期：2026-12-01。**
+
+完成五个小节：
+
+1. Introduction
+2. Shader Modules
+3. Fixed Functions
+4. Dynamic Rendering
+5. Conclusion / Graphics Pipeline Creation
+
+已建立从 Slang Shader 源码、SPIR-V 自动编译、
+Shader Module、固定功能状态、Pipeline Layout
+到完整 Graphics Pipeline 的工程链路。
+
+已明确：
+
+- Shader 与固定功能阶段的职责。
+- Shader Stage Interface 与资源访问接口的区别。
+- Dynamic State 与 Dynamic Rendering 的区别。
+- Pipeline Layout 与 Graphics Pipeline 的区别。
+- Pipeline 创建参数与 Vulkan 资源对象的区别。
+- CPU 端 RAII 生命周期与 GPU 执行同步的区别。
+- Pipeline 创建、命令录制、提交、执行与呈现的区别。
+
+当前已经创建第一个完整 Graphics Pipeline，
+但尚未录制和提交实际绘制命令。
+
+**阶段状态：03.2 Graphics Pipeline Basics 已全部完成。**
 
 ## 本章工程约定
 

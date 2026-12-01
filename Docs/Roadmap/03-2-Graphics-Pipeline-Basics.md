@@ -749,13 +749,193 @@ A、B、C、D 四个知识单元的原理题及必要补充题完成验收。
 
 ## 03.2.4 — Conclusion / Graphics Pipeline Creation
 
-- [ ] Shader Stage + Fixed Function + Pipeline Layout
-- [ ] Graphics Pipeline CreateInfo
-- [ ] 创建 Graphics Pipeline
-- [ ] Pipeline 生命周期与依赖关系
+- [x] Shader Stage + Fixed Function + Pipeline Layout
+  - 理解完整 Graphics Pipeline 的组成
+  - 理解 Shader Stage 的职责
+  - 理解 Fixed Function State 的职责
+  - 理解 Pipeline Layout 的资源接口描述职责
+  - 理解 Dynamic Rendering 附件格式配置
+- [x] Graphics Pipeline CreateInfo
+  - 理解 Graphics Pipeline 创建参数的整体组织
+  - 理解 vk::StructureChain 与 pNext 扩展链
+  - 理解所有被引用的 CreateInfo 和数组的生命周期
+  - 理解 Pipeline Cache 的设计动机
+  - 区分 SPIR-V、Pipeline Cache 与应用层 Pipeline 对象缓存
+  - 理解 Pipeline Derivatives 的基本原理
+  - 理解 basePipelineHandle 与 basePipelineIndex
+- [x] 创建 Graphics Pipeline
+  - 理解 vkCreateGraphicsPipelines() 的职责
+  - 使用 vk::raii::Pipeline 创建 Graphics Pipeline
+  - 当前不使用 Pipeline Cache
+  - 当前不使用 Pipeline Derivatives
+  - 使用 Vulkan Validation 检查实际 Pipeline 创建
+- [x] Pipeline 生命周期与依赖关系
+  - 理解 Pipeline 创建与 GPU 绘制的区别
+  - 区分临时创建参数与长期 Vulkan 资源
+  - 理解 Shader Module 在 Pipeline 创建后可以销毁
+  - 理解 Graphics Pipeline 的 RAII 所有权
+  - 理解 Logical Device 与子资源的析构顺序
+  - 理解 RAII 不会自动替代 GPU 完成同步
+  - 理解 Pipeline 销毁前需要等待相关已提交命令完成
+
+**实践：**
+
+完成 VKRenderer 的第一个完整 Graphics Pipeline，
+实现此前 Shader、固定功能状态、Pipeline Layout
+与 Dynamic Rendering 配置的整合。
+
+**已完成实现：**
+
+- 在 `Sandbox/HelloTriangle/Main.cpp` 中新增
+  `vk::raii::Pipeline mGraphicsPipeline{nullptr}`。
+- 保持 mPipelineLayout 与 mGraphicsPipeline 的成员生命周期管理。
+- 使用已有 StructureChain 创建 Graphics Pipeline。
+- 使用 Vulkan-Hpp RAII 接管 Pipeline 所有权。
+- Pipeline Cache 参数传入 nullptr。
+- 不启用 Pipeline Derivatives。
+- 移除不再需要的 maybe_unused。
+- 修正 StructureChain 创建参数组装注释。
+- 新增 Graphics Pipeline 创建成功日志。
+
+**核心创建代码：**
+
+    mGraphicsPipeline = vk::raii::Pipeline(
+        mDevice,
+        nullptr,
+        pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>()
+    );
+
+**资源所有权与生命周期：**
+
+- SPIR-V Vector 为函数局部对象。
+- Shader Module 为函数局部 RAII 对象。
+- Shader Stage、Fixed Function CreateInfo 和 StructureChain
+  均为函数局部对象。
+- Graphics Pipeline 创建完成后，临时创建参数和 Shader Module
+  可以正常释放。
+- Pipeline Layout 由 mPipelineLayout 成员管理。
+- Graphics Pipeline 由 mGraphicsPipeline 成员管理。
+- mGraphicsPipeline 声明在 mPipelineLayout 和 mDevice 之后。
+- Application 析构时先销毁 Graphics Pipeline，
+  再销毁 Pipeline Layout，最终销毁 Logical Device。
+- 当前尚未提交 GPU 绘制命令，因此暂不新增 GPU 完成同步。
+- 后续必须在相关 GPU 工作完成后销毁 Pipeline 等资源。
+
+**原理理解验收（2026-12-01）：**
+
+四道原理题通过。
+
+已理解：
+
+1. SPIR-V 与 GPU 原生机器指令的区别。
+2. Vulkan 驱动在 Pipeline 创建时可能进行的编译和优化工作。
+3. 提前创建并复用 Pipeline 的意义。
+4. Pipeline Cache 与 Pipeline Derivatives 的设计动机。
+5. Pipeline Cache 属于可选优化机制。
+6. 临时创建参数与长期 Vulkan 资源的生命周期区别。
+7. RAII 所有权与 GPU 执行同步的区别。
+8. Pipeline 创建、命令录制、队列提交、GPU 执行和呈现的区别。
+
+**本地编译与运行验证（2026-12-01）：**
+
+- Debug Clean Build 成功。
+- Release Clean Build 成功。
+- Slang 自动编译成功。
+- 正式 SPIR-V 产物为 1472 字节、368 Words。
+- Shader Module 创建成功。
+- Pipeline Layout 创建成功。
+- Dynamic Rendering 扩展链配置正确。
+- Graphics Pipeline 创建成功。
+- Debug / Release 正常运行退出码均为 0。
+- 提供的日志中未发现新增 Validation Error。
+- Application 正常退出。
+- 尚未录制或提交实际绘制命令。
+- 尚未进行真实 GPU 渲染效果验证。
+- 本地编译运行由开发者完成，GitHub Review 为静态代码审查。
+
+**GitHub Code Review：**
+
+最终实现 Commit：
+
+`847b2efed075e533bb962a074ac5a77d10c99bc4`
+
+审查结果：
+
+- Graphics Pipeline 创建调用正确。
+- StructureChain 与 Dynamic Rendering 配置正确。
+- Shader Module 与 CreateInfo 生命周期正确。
+- Pipeline Layout 与 Graphics Pipeline 所有权正确。
+- RAII 成员声明和析构顺序正确。
+- 之前遗留的 StructureChain 注释及 maybe_unused 已处理。
+- 未引入不必要的架构调整。
+- 无未解决的 P0 / P1 问题。
 
 **Core 候选：**
-只有在后续多个 Sandbox 出现真实重复后，再讨论 `Pipeline` 抽象。
+
+只有在后续多个 Sandbox 出现真实重复后，
+再讨论 Pipeline 抽象。
+
+当前继续保持 HelloTriangleApplication 内的最小必要实现，
+不提前引入 Pipeline Manager 或通用 RHI。
+
+**最终验收结论（2026-12-01）：**
+
+- Graphics Pipeline 创建原理通过。
+- Pipeline Cache 与 Pipeline Derivatives 理解通过。
+- Graphics Pipeline 实际创建通过。
+- Vulkan-Hpp RAII 生命周期审查通过。
+- Debug / Release 本地验证通过。
+- GitHub Code Review 通过。
+- 无未解决的 P0 / P1 问题。
+
+**小节状态：已完成。**
+
+## 03.2 Graphics Pipeline Basics 阶段总结
+
+**验收日期：2026-12-01。**
+
+五个小节全部通过验收：
+
+- [x] 03.2.0 Introduction
+- [x] 03.2.1 Shader Modules
+- [x] 03.2.2 Fixed Functions
+- [x] 03.2.3 Dynamic Rendering
+- [x] 03.2.4 Graphics Pipeline Creation
+
+**阶段成果：**
+
+- 已建立 Graphics Pipeline 的完整理论知识体系。
+- 已实现 Slang Vertex Shader 与 Fragment Shader。
+- 已实现 CMake Shader 自动编译与增量构建。
+- 已完成 SPIR-V 验证与反汇编。
+- 已实现安全的 Shader 二进制文件读取。
+- 已创建 Vulkan-Hpp RAII Shader Module。
+- 已完成全部必要固定功能状态配置。
+- 已创建有效的空 Pipeline Layout。
+- 已完成 Dynamic Rendering 配置。
+- 已创建第一个完整 Graphics Pipeline。
+- 已建立明确的 Vulkan 资源所有权及生命周期关系。
+- 已完成必要的异常测试、编译运行验证和 GitHub Review。
+
+**当前工程基线：**
+
+`847b2efed075e533bb962a074ac5a77d10c99bc4`
+
+**阶段边界：**
+
+- 当前尚未创建 Command Pool 或 Command Buffer。
+- 尚未进行 Image Layout Transition。
+- 尚未执行 Acquire、Submit 或 Present。
+- 尚未显示第一个三角形。
+- M1 First Triangle 尚未完成。
+
+**阶段状态：03.2 Graphics Pipeline Basics 已全部完成。**
+
+**下一教学单元：**
+
+[03.3 Drawing](03-3-Drawing.md)
+
+从 03.3.0 — Dynamic Rendering 开始。
 
 ---
 
