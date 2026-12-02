@@ -10,8 +10,8 @@
 
 各对象与同步逻辑必须在对应小节完成原理学习、代码实现、验证和审查，不提前整体实现。
 
-- **当前状态：** 03.0 Setup、03.1 Presentation 与 03.2 Graphics Pipeline Basics 已全部通过验收。
-- **当前小节：** 03.3.0 Dynamic Rendering，尚未开始。
+- **当前状态：** 03.0 Setup、03.1 Presentation、03.2 Graphics Pipeline Basics 与 03.3.0 Dynamic Rendering 已通过验收。
+- **当前小节：** 03.3.1 Command Buffers，尚未开始。
 - **里程碑：** M1 First Triangle，进行中，尚未完成。
 - **工程入口：** `Sandbox/HelloTriangle/Main.cpp`。
 - **当前约束：** 继续使用最小必要架构，不提前建立通用 RHI 或 Renderer Manager。
@@ -23,7 +23,7 @@
 | [03.0 Setup](03-0-Setup.md) | Base Code、Instance、Validation Layers、Physical/Logical Device | 全部完成 |
 | [03.1 Presentation](03-1-Presentation.md) | Surface、Swapchain、Image Views | 全部完成 |
 | [03.2 Graphics Pipeline Basics](03-2-Graphics-Pipeline-Basics.md) | Shader、固定功能、Dynamic Rendering、Pipeline | 全部完成 |
-| [03.3 Drawing](03-3-Drawing.md) | Command Buffer、提交与呈现、Frames in Flight | Dynamic Rendering 下一步 |
+| [03.3 Drawing](03-3-Drawing.md) | Command Buffer、提交与呈现、Frames in Flight | Dynamic Rendering 已完成；Command Buffers 下一步 |
 | [03.4 Swap Chain Recreation](03-4-Swap-Chain-Recreation.md) | Resize、资源重建及生命周期 | 待开始 |
 
 
@@ -44,10 +44,11 @@
 - [03.2.2 Fixed Functions](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-2)
 - [03.2.3 Dynamic Rendering](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-3)
 - [03.2.4 Graphics Pipeline Creation](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)
+- [03.3.0 Dynamic Rendering](03-3-Drawing.md#lesson-03-3-0)
 
 **下一小节：**
 
-- [03.3.0 Dynamic Rendering](03-3-Drawing.md#lesson-03-3-0)
+- [03.3.1 Command Buffers](03-3-Drawing.md#lesson-03-3-1)
 
 **最近代码审查：**
 
@@ -108,10 +109,13 @@
 - Pipeline Layout 与 Graphics Pipeline 的资源生命周期明确。
 - 临时 Shader Module 在 Pipeline 创建完成后自动释放。
 - 当前无额外 Pipeline Cache 或 Pipeline Manager。
+- 已完成实际 Dynamic Rendering 命令录制前置理论。
+- 已理解 RenderingAttachmentInfo 与 RenderingInfo。
+- 已理解 Load / Store Operations、Clear Value 与 Render Area。
+- 已理解 Image Layout Transition 与同步的关系。
+- 下一阶段需要检查并启用 synchronization2 Feature。
 - 尚未创建 Command Pool 或 Command Buffer。
-- 尚未执行 Image Layout Transition。
-- 尚未执行 Acquire、Submit 或 Present。
-- 尚未显示第一个三角形。
+- 尚未录制或提交 GPU 绘制命令。
 - 当前无未解决的 P0 / P1 问题。
 
 ## 03.1 Presentation 阶段总结

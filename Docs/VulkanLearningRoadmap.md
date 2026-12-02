@@ -6,8 +6,8 @@
 
 ## 从这里开始
 
-- **当前学习目标：** [03.3.0 Dynamic Rendering](Roadmap/03-3-Drawing.md#lesson-03-3-0)
-- **刚完成：** [03.2.4 Graphics Pipeline Creation](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)
+- **当前学习目标：** [03.3.1 Command Buffers](Roadmap/03-3-Drawing.md#lesson-03-3-1)
+- **刚完成：** [03.3.0 Dynamic Rendering](Roadmap/03-3-Drawing.md#lesson-03-3-0)
 - **当前里程碑：** M1 First Triangle — 进行中，尚未完成
 - **进度概览：** [第 6 节 · 当前进度](#current-progress)
 - **GitHub 仓库：** [BigBlack7/VKRenderer](https://github.com/BigBlack7/VKRenderer)
@@ -253,7 +253,7 @@ VKRenderer/
 
 ## 6. 当前进度
 
-**记录日期：2026-12-01。**
+**记录日期：2026-12-02。**
 
 当前按照 Khronos Vulkan Tutorial（latest）推进。
 
@@ -276,7 +276,8 @@ Phase 1 — Drawing a Triangle   [IN PROGRESS]
     03.2.3 Dynamic Rendering    [COMPLETED]
     03.2.4 Graphics Pipeline Creation [COMPLETED]
   03.3 Drawing                  [IN PROGRESS]
-    03.3.0 Dynamic Rendering    ← NEXT / NOT STARTED
+    03.3.0 Dynamic Rendering    [COMPLETED]
+    03.3.1 Command Buffers      ← NEXT / NOT STARTED
 
 M1 First Triangle              [IN PROGRESS]
 ```
@@ -299,6 +300,7 @@ M1 First Triangle              [IN PROGRESS]
 - [03.2.2 Fixed Functions](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-2)：2026-11-30，Dynamic State、Vertex Input、Input Assembly、Viewport、Scissor、Rasterization、Multisampling、Depth/Stencil、Color Blending、Pipeline Layout、Debug/Release 及 GitHub Review 通过。
 - [03.2.3 Dynamic Rendering](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-3)：2026-12-01，Dynamic Rendering、Attachment Format、Pipeline Rendering Info、StructureChain、Graphics Pipeline 创建参数组装、Debug/Release 及 GitHub Review 通过。
 - [03.2.4 Graphics Pipeline Creation](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)：2026-12-01，Graphics Pipeline 创建、Pipeline Cache 与 Derivatives 原理、RAII 生命周期、Debug/Release Clean Build 及 GitHub Review 通过。
+- [03.3.0 Dynamic Rendering](Roadmap/03-3-Drawing.md#lesson-03-3-0)：2026-12-02，Rendering Attachment、Load/Store Operations、Clear Value、Image Layout、Render Area 及动态渲染命令录制原理验收通过。
 
 **阶段里程碑：**
 
@@ -331,10 +333,10 @@ M1 First Triangle              [IN PROGRESS]
 - Pipeline Layout 与 Graphics Pipeline 由 Application 成员进行 RAII 管理。
 - Shader Module 在 Pipeline 创建完成后自动释放。
 - 当前不使用传统 RenderPass 或 Framebuffer 对象。
-- 尚未创建 Command Pool 或 Command Buffer。
-- 尚未录制或提交 GPU 绘制命令。
-- 尚未进行实际图像呈现。
-- 当前无未解决的 P0 / P1 问题。
+- 已完成实际 Dynamic Rendering 命令录制前置理论。
+- 已理解附件加载、清除、存储与图像布局转换。
+- 尚未启用 synchronization2 Feature，待 Command Buffers 小节补充。
+- 当前工程源码保持 03.2 Graphics Pipeline Basics 验收状态。
 
 **最近验证：**
 
@@ -352,26 +354,33 @@ M1 First Triangle              [IN PROGRESS]
 
 **下一步：**
 
-[03.3.0 Dynamic Rendering](Roadmap/03-3-Drawing.md#lesson-03-3-0)
+[03.3.1 Command Buffers](Roadmap/03-3-Drawing.md#lesson-03-3-1)
 
 官方教程：
 
-https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/00_Dynamic_rendering.html
+https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/01_Command_buffers.html
 
 下一阶段重点：
 
-- Rendering Attachment Info。
-- Rendering Info。
-- Attachment Load / Store Operations。
-- Clear Value。
-- Render Area。
-- Image Layout 与 Image Layout Transition。
-- beginRendering() 与 endRendering()。
-- Dynamic Rendering 的命令录制流程。
+- Command Buffer 的设计动机与执行模型。
+- Command Pool 的职责与内存管理。
+- Queue Family 与 Command Pool 的关系。
+- Primary / Secondary Command Buffer。
+- Command Buffer 生命周期及状态转换。
+- Command Buffer Allocation。
+- Command Buffer Recording。
+- Synchronization2 Feature 检查与启用。
+- Pipeline Stage Mask 与 Access Mask。
+- Image Memory Barrier。
+- Image Layout Transition。
+- Dynamic Rendering 命令录制。
+- Bind Pipeline、Set Viewport、Set Scissor 与 Draw。
+- Command Buffer Reset 与 Reuse。
 
-继续基于现有 HelloTriangle 实现。
-按照官方教程顺序进入 Command Buffer、同步、提交与呈现。
-不提前实现复杂资源管理系统。
+继续使用 Vulkan-Hpp RAII 管理命令资源。
+采用 Vulkan 核心 Synchronization2 API。
+实际 Acquire、Queue Submission 与 Presentation
+留到 03.3.2 实现。
 
 **进度维护原则：**
 
