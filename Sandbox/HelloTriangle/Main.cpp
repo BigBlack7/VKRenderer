@@ -236,7 +236,7 @@ private:
         {
             throw std::runtime_error("SPIR-V file size is not a multiple of 4");
         }
-        // 5. 检查文件大小是否为 4 的倍数, 因为 SPIR-V 文件是以 32 位字为单位存储的
+        // 5. 检查文件大小是否能由 size_t 和 streamsize 表示
         if (!std::in_range<std::size_t>(fileSize) || !std::in_range<std::streamsize>(fileSize))
         {
             throw std::runtime_error("SPIR-V file is too large");

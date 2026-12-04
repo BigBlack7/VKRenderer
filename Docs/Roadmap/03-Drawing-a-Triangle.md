@@ -10,8 +10,8 @@
 
 各对象与同步逻辑必须在对应小节完成原理学习、代码实现、验证和审查，不提前整体实现。
 
-- **当前状态：** 03.0 Setup、03.1 Presentation、03.2 Graphics Pipeline Basics 与 03.3.0 Dynamic Rendering 已通过验收。
-- **当前小节：** 03.3.1 Command Buffers，尚未开始。
+- **当前状态：** 03.0 Setup、03.1 Presentation、03.2 Graphics Pipeline Basics、03.3.0 Dynamic Rendering 与 03.3.1 Command Buffers 已通过验收。
+- **当前小节：** 03.3.2 Rendering and Presentation，尚未开始。
 - **里程碑：** M1 First Triangle，进行中，尚未完成。
 - **工程入口：** `Sandbox/HelloTriangle/Main.cpp`。
 - **当前约束：** 继续使用最小必要架构，不提前建立通用 RHI 或 Renderer Manager。
@@ -23,7 +23,7 @@
 | [03.0 Setup](03-0-Setup.md) | Base Code、Instance、Validation Layers、Physical/Logical Device | 全部完成 |
 | [03.1 Presentation](03-1-Presentation.md) | Surface、Swapchain、Image Views | 全部完成 |
 | [03.2 Graphics Pipeline Basics](03-2-Graphics-Pipeline-Basics.md) | Shader、固定功能、Dynamic Rendering、Pipeline | 全部完成 |
-| [03.3 Drawing](03-3-Drawing.md) | Command Buffer、提交与呈现、Frames in Flight | Dynamic Rendering 已完成；Command Buffers 下一步 |
+| [03.3 Drawing](03-3-Drawing.md) | Command Buffer、提交与呈现、Frames in Flight | Dynamic Rendering 与 Command Buffers 已完成；Rendering and Presentation 下一步 |
 | [03.4 Swap Chain Recreation](03-4-Swap-Chain-Recreation.md) | Resize、资源重建及生命周期 | 待开始 |
 
 
@@ -45,19 +45,21 @@
 - [03.2.3 Dynamic Rendering](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-3)
 - [03.2.4 Graphics Pipeline Creation](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)
 - [03.3.0 Dynamic Rendering](03-3-Drawing.md#lesson-03-3-0)
+- [03.3.1 Command Buffers](03-3-Drawing.md#lesson-03-3-1)
 
 **下一小节：**
 
-- [03.3.1 Command Buffers](03-3-Drawing.md#lesson-03-3-1)
+- [03.3.2 Rendering and Presentation](03-3-Drawing.md#lesson-03-3-2)
 
 **最近代码审查：**
 
-- Graphics Pipeline 最终实现 Commit：
-  `847b2efed075e533bb962a074ac5a77d10c99bc4`
-- 03.2.4 Graphics Pipeline Creation 验收通过。
-- 03.2 Graphics Pipeline Basics 五个小节全部通过验收。
-- Graphics Pipeline 创建及 RAII 生命周期审查通过。
-- Debug / Release Clean Build 与运行验证通过。
+- Command Buffers 最终实现 Commit：
+  `d6752f4192e2d2ad237b0e66fb02ace81f3f90b8`
+- 03.3.1 A、B、C、D 四个知识单元全部通过验收。
+- Command Pool / Command Buffer 资源生命周期正确。
+- Synchronization2 与 Image Memory Barrier 配置正确。
+- 完整 Graphics Draw 命令录制通过。
+- Debug / Release 本地编译运行通过。
 - 当前无未解决的 P0 / P1 问题。
 
 ## 当前工程状态
@@ -113,9 +115,21 @@
 - 已理解 RenderingAttachmentInfo 与 RenderingInfo。
 - 已理解 Load / Store Operations、Clear Value 与 Render Area。
 - 已理解 Image Layout Transition 与同步的关系。
-- 下一阶段需要检查并启用 synchronization2 Feature。
-- 尚未创建 Command Pool 或 Command Buffer。
-- 尚未录制或提交 GPU 绘制命令。
+- 已保存实际 Graphics/Present Queue Family Index。
+- 已创建 Vulkan-Hpp RAII Command Pool。
+- 已分配一个 Primary Command Buffer。
+- 已完成 Command Buffer 生命周期与重置实验。
+- 已检查并启用 synchronization2 Feature。
+- 已实现 transitionSwapChainImageLayout()。
+- 已实现完整 recordCommandBuffer()。
+- 已完成实际 Dynamic Rendering 命令录制。
+- 已完成 Pipeline Binding、Dynamic Viewport、Scissor 与 Draw。
+- 已完成渲染前后 Image Layout Transition 的命令录制。
+- 已完成三张 Swapchain Images 的完整绘制命令录制测试。
+- 尚未创建正式 Semaphore 与 Fence 资源。
+- 尚未执行 Acquire、Queue Submit 或 Present。
+- 尚未进行实际 GPU 绘制与呈现。
+- 尚未显示第一个三角形。
 - 当前无未解决的 P0 / P1 问题。
 
 ## 03.1 Presentation 阶段总结

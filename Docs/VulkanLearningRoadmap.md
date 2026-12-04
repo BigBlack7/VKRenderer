@@ -6,8 +6,8 @@
 
 ## 从这里开始
 
-- **当前学习目标：** [03.3.1 Command Buffers](Roadmap/03-3-Drawing.md#lesson-03-3-1)
-- **刚完成：** [03.3.0 Dynamic Rendering](Roadmap/03-3-Drawing.md#lesson-03-3-0)
+- **当前学习目标：** [03.3.2 Rendering and Presentation](Roadmap/03-3-Drawing.md#lesson-03-3-2)
+- **刚完成：** [03.3.1 Command Buffers](Roadmap/03-3-Drawing.md#lesson-03-3-1)
 - **当前里程碑：** M1 First Triangle — 进行中，尚未完成
 - **进度概览：** [第 6 节 · 当前进度](#current-progress)
 - **GitHub 仓库：** [BigBlack7/VKRenderer](https://github.com/BigBlack7/VKRenderer)
@@ -253,7 +253,7 @@ VKRenderer/
 
 ## 6. 当前进度
 
-**记录日期：2026-12-02。**
+**记录日期：2026-12-04。**
 
 当前按照 Khronos Vulkan Tutorial（latest）推进。
 
@@ -277,7 +277,8 @@ Phase 1 — Drawing a Triangle   [IN PROGRESS]
     03.2.4 Graphics Pipeline Creation [COMPLETED]
   03.3 Drawing                  [IN PROGRESS]
     03.3.0 Dynamic Rendering    [COMPLETED]
-    03.3.1 Command Buffers      ← NEXT / NOT STARTED
+    03.3.1 Command Buffers      [COMPLETED]
+    03.3.2 Rendering and Presentation ← NEXT / NOT STARTED
 
 M1 First Triangle              [IN PROGRESS]
 ```
@@ -301,6 +302,7 @@ M1 First Triangle              [IN PROGRESS]
 - [03.2.3 Dynamic Rendering](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-3)：2026-12-01，Dynamic Rendering、Attachment Format、Pipeline Rendering Info、StructureChain、Graphics Pipeline 创建参数组装、Debug/Release 及 GitHub Review 通过。
 - [03.2.4 Graphics Pipeline Creation](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)：2026-12-01，Graphics Pipeline 创建、Pipeline Cache 与 Derivatives 原理、RAII 生命周期、Debug/Release Clean Build 及 GitHub Review 通过。
 - [03.3.0 Dynamic Rendering](Roadmap/03-3-Drawing.md#lesson-03-3-0)：2026-12-02，Rendering Attachment、Load/Store Operations、Clear Value、Image Layout、Render Area 及动态渲染命令录制原理验收通过。
+- [03.3.1 Command Buffers](Roadmap/03-3-Drawing.md#lesson-03-3-1)：2026-12-04，Command Pool、Command Buffer Allocation、Lifecycle、Recording、Reset / Reuse、Synchronization2、Image Memory Barrier、Dynamic Rendering 与完整 Draw 命令录制，四个知识单元理论、Debug/Release 及 GitHub Review 全部通过。
 
 **阶段里程碑：**
 
@@ -321,36 +323,34 @@ M1 First Triangle              [IN PROGRESS]
 - 当前使用的 GPU：NVIDIA GeForce RTX 4080 Laptop GPU。
 - `EnvironmentCheck` 保留为 M0 环境验证 Sandbox。
 - `HelloTriangle` 为 M1 正式实践 Sandbox。
-- 最近完成代码审查的 Commit：`847b2efed075e533bb962a074ac5a77d10c99bc4`。
-- 已完成 Vulkan Instance、Device 与 Graphics/Present Queue。
-- 已完成 Surface、Swapchain 与 ImageViews。
-- 已完成 Slang Shader、SPIR-V 自动编译与安全文件读取。
-- 已完成 Shader Module 与 Shader Stage 配置。
-- 已完成全部必要固定功能状态配置。
-- 已创建有效的空 Pipeline Layout。
-- 已完成 Dynamic Rendering 配置。
-- 已成功创建第一个完整 Graphics Pipeline。
-- Pipeline Layout 与 Graphics Pipeline 由 Application 成员进行 RAII 管理。
-- Shader Module 在 Pipeline 创建完成后自动释放。
-- 当前不使用传统 RenderPass 或 Framebuffer 对象。
-- 已完成实际 Dynamic Rendering 命令录制前置理论。
-- 已理解附件加载、清除、存储与图像布局转换。
-- 尚未启用 synchronization2 Feature，待 Command Buffers 小节补充。
-- 当前工程源码保持 03.2 Graphics Pipeline Basics 验收状态。
+- 最近完成代码审查的 Commit：`d6752f4192e2d2ad237b0e66fb02ace81f3f90b8`。
+- 已保存实际 Graphics/Present Queue Family Index。
+- 已创建 Vulkan-Hpp RAII Command Pool。
+- 已分配一个 Primary Command Buffer。
+- Command Pool 与 Command Buffer 的资源生命周期明确。
+- Logical Device 已启用 synchronization2 Feature。
+- 已实现基于 ImageMemoryBarrier2 的图像布局转换命令录制。
+- 已实现完整 recordCommandBuffer()。
+- 已完成 Dynamic Rendering、Pipeline Binding、Viewport、Scissor 与 Draw 命令录制。
+- 已完成所有 Swapchain Images 的 Debug 录制测试。
+- 当前尚未实现 Acquire、Queue Submission 与 Presentation。
+- 当前尚未创建正式帧同步资源。
+- 当前无未解决的 P0 / P1 问题。
 
 **最近验证：**
 
-- Debug / Release Clean Build 成功。
+- Debug / Release 增量构建成功。
 - Debug / Release 正常运行退出码均为 0。
-- Slang 自动编译成功。
-- Shader Module 创建成功。
-- Pipeline Layout 创建成功。
-- Dynamic Rendering 扩展链配置正确。
-- Graphics Pipeline 创建成功。
-- Pipeline 资源所有权及 RAII 生命周期审查通过。
+- Command Pool 创建成功。
+- Primary Command Buffer 分配成功。
+- Command Buffer 三种重置方式实验通过。
+- Synchronization2 Feature 启用成功。
+- Memory Barrier 与 Image Memory Barrier 录制通过。
+- 三张 Swapchain Images 完整绘制命令录制通过。
+- Debug 测试结束后 Command Buffer 恢复 Initial State。
 - 提供的日志中未发现新增 Validation Error。
 - 本地编译运行由开发者完成，GitHub Review 为静态代码审查。
-- 尚未进行实际 GPU 绘制与呈现验证。
+- 尚未进行实际 GPU 绘制、图像布局转换执行与呈现验证。
 
 **下一步：**
 

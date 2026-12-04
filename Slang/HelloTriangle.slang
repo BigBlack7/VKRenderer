@@ -31,6 +31,6 @@ VertexOutput vertMain(uint vid: SV_VertexID)
 [shader("fragment")]
 float4 fragMain(VertexOutput input) : SV_Target
 {
-    // 片段着色器直接输出顶点着色器传入的颜色
+    // 片段着色器输出光栅化阶段插值后的顶点颜色
     return float4(input.color, 1.0);
 }
