@@ -25,7 +25,6 @@
 #include <filesystem>
 #include <fstream>
 #include <array>
-#include <cstddef>
 
 constexpr int kWindowWidth = 800;
 constexpr int kWindowHeight = 600;
@@ -37,8 +36,7 @@ constexpr bool kEnableValidationLayers = true;
 #endif
 
 /*
-    OpenGL 与 Vulkan 的默认坐标约定差异:
-
+OpenGL 与 Vulkan 的默认坐标约定差异:
     OpenGL:
         - NDC X, Y, Z 范围均为 [-1, 1]
         - Window Coordinates 默认以左下角为原点
@@ -57,9 +55,7 @@ constexpr bool kEnableValidationLayers = true;
         - NDC 与 Framebuffer Coordinates 是不同的坐标空间
         - Front Face 由 Pipeline 状态显式指定
         - OpenGL 和 Vulkan 均存在调整默认坐标约定的机制
-*/
 
-/*
 Instance
   |
   +--- Surface -------------------- GLFW Window
@@ -78,22 +74,61 @@ Instance
                       |
                       v
                 Swapchain Images
-*/
 
-/*  SPIR-V 二进制文件的结构
+
+SPIR-V 二进制文件的结构
     SPIR-V 物理结构 · 前 5 个 Word
     Word 0: Magic Number (0x07230203)
     Word 1: Version Number (例如 SPIR-V 1.4 为 0x00010400)
     Word 2: Generator 生成工具标识(例如 glslangValidator, SPIRV-Cross 等)
     Word 3: Bound 所有结果 ID 的排他上界
     Word 4: Schema (保留字段, 当前版本为 0)
-*/
 
-/*  视口变换
+视口变换
     Xf = X0 + (Xndc + 1) * W / 2
     Yf = Y0 + (Yndc + 1) * H / 2
     Zf = Zmin + Zndc * (Zmax - Zmin)
 */
+
+/*  Command Buffer 生命周期
+ *                             Allocate
+ *                                │
+ *                                ▼
+ *                  ┌──────────────────────────┐
+ *                  │         Initial          │◀┄┄┄┄┄┄┄┄┄┐
+ *                  │         初始状态         │           ┆
+ *                  └──────────────────────────┘           ┆
+ *                                │                        ┆
+ *                                │ begin()                ┆ Reset
+ *                                ▼                        ┆ 满足重置条件
+ *                  ┌──────────────────────────┐           ┆
+ *                  │        Recording         │┄┄┄┄┄┄┄┄┄┄┄┤
+ *                  │         录制状态         │           ┆
+ *                  └──────────────────────────┘           ┆
+ *                                │                        ┆
+ *                                │ end()                  ┆
+ *                                ▼                        ┆
+ *                  ┌──────────────────────────┐           ┆
+ *    ┌───────────▶│        Executable        │┄┄┄┄┄┄┄┄┄┄┄┤
+ *    │             │        可执行状态        │           ┆
+ *    │             └──────────────────────────┘           ┆
+ *    │                           │                        ┆
+ *    │ 普通提交完成              │ Submit                 ┆
+ *    │                           ▼                        ┆
+ *    │             ┌──────────────────────────┐           ┆
+ *    └─────────────│         Pending          │           ┆ Pending
+ *                  │        执行未完成        │           ┆ 禁止重置
+ *                  └──────────────────────────┘           ┆
+ *                                │                        ┆
+ *                                │ 完成 · OneTimeSubmit   ┆
+ *                                ▼                        ┆
+ *                  ┌──────────────────────────┐           ┆
+ *                  │         Invalid          │┄┄┄┄┄┄┄┄┄┄┄┘
+ *                  │         失效状态         │
+ *                  └──────────────────────────┘
+ *
+ * 主要生命周期路径: 省略隐式重置, 引用对象销毁导致失效, Secondary 生命周期联动及特殊重复提交等分支
+ */
 
 class HelloTriangleApplication
 {
@@ -107,6 +142,7 @@ private:
     vk::raii::PhysicalDevice mPhysicalDevice{nullptr};
     vk::raii::Device mDevice{nullptr};
     vk::raii::Queue mGraphicsQueue{nullptr};
+    uint32_t mGraphicsPresentFamilyIndex{VK_QUEUE_FAMILY_IGNORED};
     vk::raii::SwapchainKHR mSwapChain{nullptr};
 
     std::vector<vk::Image> mSwapChainImages;
@@ -117,6 +153,9 @@ private:
 
     vk::raii::PipelineLayout mPipelineLayout{nullptr};
     vk::raii::Pipeline mGraphicsPipeline{nullptr};
+
+    vk::raii::CommandPool mCommandPool{nullptr};
+    vk::raii::CommandBuffer mCommandBuffer{nullptr};
 
     // ========================Member functions========================
 public:
@@ -246,6 +285,13 @@ private:
         createSwapChain();
         createImageViews();
         createGraphicsPipeline();
+
+        createCommandPool();
+        createCommandBuffer();
+
+#ifndef NDEBUG
+        testDrawCommandRecording();
+#endif
     }
 
     void mainLoop()
@@ -470,7 +516,7 @@ private:
             return false;
         }
 
-        // 检查物理设备是否支持所需的特性, 需要至少支持 shaderDrawParameters、dynamicRendering 和 extendedDynamicState 特性
+        // 检查物理设备是否支持所需的特性, 需要至少支持 shaderDrawParameters、dynamicRendering, synchronization2 和 extendedDynamicState 特性
         const auto features = device.getFeatures2<
             vk::PhysicalDeviceFeatures2,
             vk::PhysicalDeviceVulkan11Features,
@@ -479,10 +525,11 @@ private:
         const bool supportsRequiredFeatures =
             features.get<vk::PhysicalDeviceVulkan11Features>().shaderDrawParameters &&
             features.get<vk::PhysicalDeviceVulkan13Features>().dynamicRendering &&
+            features.get<vk::PhysicalDeviceVulkan13Features>().synchronization2 &&
             features.get<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>().extendedDynamicState;
         if (!supportsRequiredFeatures)
         {
-            std::cerr << "Device does not support required features: shaderDrawParameters, dynamicRendering, extendedDynamicState\n";
+            std::cerr << "Device does not support required features: shaderDrawParameters, dynamicRendering, synchronization2, extendedDynamicState\n";
             return false;
         }
         return true;
@@ -507,14 +554,15 @@ private:
         {
             throw std::runtime_error("Failed to find a graphics and present queue family");
         }
+        mGraphicsPresentFamilyIndex = graphicsPresentFamilyIndex.value();
 
 #ifndef NDEBUG
-        std::cout << "Graphics/Present Queue Family Index: " << graphicsPresentFamilyIndex.value() << '\n';
+        std::cout << "Graphics/Present Queue Family Index: " << mGraphicsPresentFamilyIndex << '\n';
 #endif
 
         const float queuePriority = 0.5f;
         vk::DeviceQueueCreateInfo queueCreateInfo{
-            .queueFamilyIndex = graphicsPresentFamilyIndex.value(),
+            .queueFamilyIndex = mGraphicsPresentFamilyIndex,
             .queueCount = 1,
             .pQueuePriorities = &queuePriority};
 
@@ -523,7 +571,8 @@ private:
                            vk::PhysicalDeviceVulkan13Features, vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>
             featureChain = {{},
                             {.shaderDrawParameters = true},
-                            {.dynamicRendering = true},
+                            {.synchronization2 = true,
+                             .dynamicRendering = true},
                             {.extendedDynamicState = true}};
 
         // 指定所需的设备扩展, 这里仅启用 VK_KHR_swapchain 扩展
@@ -537,7 +586,10 @@ private:
             .ppEnabledExtensionNames = requiredDeviceExtensions.data()};
 
         mDevice = vk::raii::Device(mPhysicalDevice, deviceCreateInfo);
-        mGraphicsQueue = vk::raii::Queue(mDevice, graphicsPresentFamilyIndex.value(), 0);
+#ifndef NDEBUG
+        std::cout << "Synchronization2 Enabled: " << (featureChain.get<vk::PhysicalDeviceVulkan13Features>().synchronization2 ? "Yes" : "No") << '\n';
+#endif
+        mGraphicsQueue = vk::raii::Queue(mDevice, mGraphicsPresentFamilyIndex, 0);
     }
 
     void createSwapChain()
@@ -592,8 +644,8 @@ private:
             .imageExtent = mSwapChainExtent,
             .imageArrayLayers = 1,
             .imageUsage = vk::ImageUsageFlagBits::eColorAttachment,
-            .imageSharingMode = vk::SharingMode::eExclusive,
-            .preTransform = capabilities.currentTransform,
+            .imageSharingMode = vk::SharingMode::eExclusive, // 资源采用独占队列族所有权, 当前无需跨队列族转移
+            .preTransform = capabilities.currentTransform,   // 不进行额外的变换, 直接使用当前 Surface 的变换
             .compositeAlpha = compositeAlpha,
             .presentMode = presentMode,
             .clipped = VK_TRUE};
@@ -856,6 +908,166 @@ private:
 #ifndef NDEBUG
         std::cout << "Graphics Pipeline created successfully\n";
 #endif
+    }
+
+    void createCommandPool()
+    {
+        const vk::CommandPoolCreateInfo poolInfo{
+            .flags = vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
+            .queueFamilyIndex = mGraphicsPresentFamilyIndex};
+
+        mCommandPool = vk::raii::CommandPool(mDevice, poolInfo);
+
+#ifndef NDEBUG
+        std::cout << "Command Pool created successfully\n";
+        std::cout << "Command Pool Queue Family Index: " << poolInfo.queueFamilyIndex << '\n';
+        std::cout << "Command Pool Flags: " << vk::to_string(poolInfo.flags) << '\n';
+#endif
+    }
+
+    void createCommandBuffer()
+    {
+        // 1. Initial State — 初始状态
+        const vk::CommandBufferAllocateInfo allocInfo{
+            .commandPool = *mCommandPool,
+            .level = vk::CommandBufferLevel::ePrimary,
+            .commandBufferCount = 1};
+        vk::raii::CommandBuffers commandBuffers(mDevice, allocInfo);
+        mCommandBuffer = std::move(commandBuffers.front());
+
+#ifndef NDEBUG
+        // 4. 输出实际分配信息
+        std::cout << "Command Buffer allocated successfully\n";
+        std::cout << "Command Buffer Level: " << vk::to_string(allocInfo.level) << '\n';
+        std::cout << "Allocated Command Buffer Count: " << commandBuffers.size() << '\n';
+#endif
+    }
+
+    void transitionSwapChainImageLayout(
+        uint32_t imageIndex,
+        vk::ImageLayout oldLayout,
+        vk::ImageLayout newLayout,
+        vk::PipelineStageFlags2 srcStageMask,
+        vk::AccessFlags2 srcAccessMask,
+        vk::PipelineStageFlags2 dstStageMask,
+        vk::AccessFlags2 dstAccessMask)
+    {
+        // 完成 ImageMemoryBarrier2
+        vk::ImageMemoryBarrier2 imageMemoryBarrier{
+            .srcStageMask = srcStageMask,
+            .srcAccessMask = srcAccessMask,
+            .dstStageMask = dstStageMask,
+            .dstAccessMask = dstAccessMask,
+            .oldLayout = oldLayout,
+            .newLayout = newLayout,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, // 不进行队列族间的所有权转移
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = mSwapChainImages.at(imageIndex),
+            .subresourceRange = vk::ImageSubresourceRange{
+                .aspectMask = vk::ImageAspectFlagBits::eColor,
+                .baseMipLevel = 0,
+                .levelCount = 1,
+                .baseArrayLayer = 0,
+                .layerCount = 1}};
+
+        // 组装 DependencyInfo
+        const vk::DependencyInfo dependencyInfo{
+            .dependencyFlags = {},
+            .imageMemoryBarrierCount = 1,
+            .pImageMemoryBarriers = &imageMemoryBarrier};
+
+        // 录制 Pipeline Barrier
+        mCommandBuffer.pipelineBarrier2(dependencyInfo);
+    }
+
+#ifndef NDEBUG
+    void testDrawCommandRecording()
+    {
+        for (std::size_t i = 0; i < mSwapChainImages.size(); ++i)
+        {
+            recordCommandBuffer(static_cast<uint32_t>(i));
+
+            std::cout << "Draw command recording succeeded for image: " << i << '\n';
+        }
+        mCommandBuffer.reset({});
+        std::cout << "Draw command recording test completed\n";
+    }
+#endif
+
+    void recordCommandBuffer(uint32_t imageIndex)
+    {
+        // 1. 开始命令录制
+        mCommandBuffer.begin({});
+
+        // 2. 转换至颜色附件布局
+        transitionSwapChainImageLayout(
+            imageIndex,
+            vk::ImageLayout::eUndefined,
+            vk::ImageLayout::eColorAttachmentOptimal,
+            vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+            {},
+            vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+            vk::AccessFlagBits2::eColorAttachmentWrite);
+
+        // 3. 配置 Rendering Attachment 和 Rendering Info
+        vk::ClearColorValue clearColor = vk::ClearColorValue(0.0f, 0.0f, 0.0f, 1.0f);
+
+        const vk::RenderingAttachmentInfo attachmentInfo{
+            .imageView = *mSwapChainImageViews.at(imageIndex),
+            .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+            .resolveMode = vk::ResolveModeFlagBits::eNone,
+            .loadOp = vk::AttachmentLoadOp::eClear,
+            .storeOp = vk::AttachmentStoreOp::eStore,
+            .clearValue = clearColor};
+
+        const vk::RenderingInfo renderingInfo{
+            .renderArea = vk::Rect2D{.offset = vk::Offset2D{0, 0}, .extent = mSwapChainExtent},
+            .layerCount = 1,
+            .viewMask = 0,
+            .colorAttachmentCount = 1,
+            .pColorAttachments = &attachmentInfo,
+            .pDepthAttachment = nullptr,
+            .pStencilAttachment = nullptr};
+
+        // 4. 开始动态渲染
+        mCommandBuffer.beginRendering(renderingInfo);
+
+        // 5. 绑定 Graphics Pipeline
+        mCommandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, *mGraphicsPipeline);
+
+        // 6. 设置 Viewport 和 Scissor
+        const vk::Viewport viewport{
+            .x = 0.0f,
+            .y = 0.0f,
+            .width = static_cast<float>(mSwapChainExtent.width),
+            .height = static_cast<float>(mSwapChainExtent.height),
+            .minDepth = 0.0f,
+            .maxDepth = 1.0f};
+        mCommandBuffer.setViewport(0, viewport);
+
+        const vk::Rect2D scissor{
+            .offset = vk::Offset2D{0, 0},
+            .extent = mSwapChainExtent};
+        mCommandBuffer.setScissor(0, scissor);
+
+        // 7. 录制 Draw
+        mCommandBuffer.draw(3, 1, 0, 0);
+
+        // 8. 结束动态渲染
+        mCommandBuffer.endRendering();
+
+        // 9. 转换至呈现布局
+        transitionSwapChainImageLayout(
+            imageIndex,
+            vk::ImageLayout::eColorAttachmentOptimal,
+            vk::ImageLayout::ePresentSrcKHR,
+            vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+            vk::AccessFlagBits2::eColorAttachmentWrite,
+            vk::PipelineStageFlagBits2::eNone,
+            {});
+
+        // 10. 结束命令录制
+        mCommandBuffer.end();
     }
 };
 
