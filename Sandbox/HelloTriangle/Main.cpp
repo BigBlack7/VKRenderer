@@ -1030,28 +1030,61 @@ private:
     void testSyncObjects()
     {
         const vk::Result result01 = mInFlightFence.getStatus();
-        std::cout << "In-Flight Fence Status: " << vk::to_string(result01) << '\n';
+        if (result01 != vk::Result::eSuccess)
+        {
+            throw std::runtime_error("In-Flight Fence initial state test failed");
+        }
 
         const vk::Result result02 = mDevice.waitForFences(*mInFlightFence, vk::True, 0);
-        std::cout << "Wait for In-Flight Fence Result: " << vk::to_string(result02) << '\n';
+        if (result02 != vk::Result::eSuccess)
+        {
+            throw std::runtime_error("In-Flight Fence wait test failed");
+        }
 
         const vk::FenceCreateInfo fenceInfo{};
         vk::raii::Fence testFence01(mDevice, fenceInfo);
         const vk::Result result03 = testFence01.getStatus();
+        if (result03 != vk::Result::eNotReady)
+        {
+            throw std::runtime_error("Test Fence initial state test failed");
+        }
         const vk::Result result04 = mDevice.waitForFences(*testFence01, vk::True, 0);
-        std::cout << "Test Fence Status: " << vk::to_string(result03) << ", Wait Result: " << vk::to_string(result04) << '\n';
+        if (result04 != vk::Result::eTimeout)
+        {
+            throw std::runtime_error("Unsignaled Fence wait test failed");
+        }
 
         vk::raii::Fence testFence02(mDevice, vk::FenceCreateInfo{.flags = vk::FenceCreateFlagBits::eSignaled});
         const vk::Result result05 = testFence02.getStatus();
+        if (result05 != vk::Result::eSuccess)
+        {
+            throw std::runtime_error("Test Fence initial state test failed");
+        }
         mDevice.resetFences(*testFence02);
         const vk::Result result06 = testFence02.getStatus();
+        if (result06 != vk::Result::eNotReady)
+        {
+            throw std::runtime_error("Test Fence reset test failed");
+        }
         const vk::Result result07 = mDevice.waitForFences(*testFence02, vk::True, 0);
-        std::cout << "Test Fence Reset: Status Before Reset: " << vk::to_string(result05) << ", Status After Reset: " << vk::to_string(result06) << ", Wait Result: " << vk::to_string(result07) << '\n';
+        if (result07 != vk::Result::eTimeout)
+        {
+            throw std::runtime_error("Test Fence wait test failed");
+        }
 
         const vk::Result result08 = mInFlightFence.getStatus();
-        std::cout << "In-Flight Fence Status After Test: " << vk::to_string(result08) << '\n';
+        if (result08 != vk::Result::eSuccess)
+        {
+            throw std::runtime_error("In-Flight Fence final state test failed");
+        }
 
-        std::cout << "mRenderFinishedSemaphores.size() == mSwapChainImages.size()" << (mRenderFinishedSemaphores.size() == mSwapChainImages.size() ? " (True)" : " (False)") << '\n';
+        if (mRenderFinishedSemaphores.size() != mSwapChainImages.size())
+        {
+            throw std::runtime_error(
+                "Render Finished Semaphore count mismatch");
+        }
+
+        std::cout << "Synchronization objects test passed\n";
     }
 #endif
 
