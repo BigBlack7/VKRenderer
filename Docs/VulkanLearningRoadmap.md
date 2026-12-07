@@ -354,33 +354,37 @@ M1 First Triangle              [IN PROGRESS]
 
 **下一步：**
 
-[03.3.1 Command Buffers](Roadmap/03-3-Drawing.md#lesson-03-3-1)
+[03.3.2 Rendering and Presentation](Roadmap/03-3-Drawing.md#lesson-03-3-2)
 
 官方教程：
 
-https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/01_Command_buffers.html
+https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/02_Rendering_and_presentation.html
 
 下一阶段重点：
 
-- Command Buffer 的设计动机与执行模型。
-- Command Pool 的职责与内存管理。
-- Queue Family 与 Command Pool 的关系。
-- Primary / Secondary Command Buffer。
-- Command Buffer 生命周期及状态转换。
-- Command Buffer Allocation。
-- Command Buffer Recording。
-- Synchronization2 Feature 检查与启用。
-- Pipeline Stage Mask 与 Access Mask。
-- Image Memory Barrier。
-- Image Layout Transition。
-- Dynamic Rendering 命令录制。
-- Bind Pipeline、Set Viewport、Set Scissor 与 Draw。
-- Command Buffer Reset 与 Reuse。
+- CPU、GPU 与 Presentation Engine 的协作关系。
+- Binary Semaphore。
+- Fence。
+- Semaphore Signal / Wait。
+- Fence Wait / Reset。
+- Swapchain Image Acquisition。
+- Image Index 与命令录制目标选择。
+- Command Buffer Pending 与 GPU 完成同步。
+- Synchronization2 SubmitInfo2。
+- SemaphoreSubmitInfo 与 CommandBufferSubmitInfo。
+- Queue Submission。
+- Queue Presentation。
+- Present Wait Semaphore 的安全复用。
+- Application 退出前的 GPU 工作完成同步。
+- Synchronization Validation。
+- 第一次实际 GPU 绘制及图像呈现。
+- 第一张 Triangle。
 
-继续使用 Vulkan-Hpp RAII 管理命令资源。
-采用 Vulkan 核心 Synchronization2 API。
-实际 Acquire、Queue Submission 与 Presentation
-留到 03.3.2 实现。
+继续基于现有 recordCommandBuffer() 实现 drawFrame()。
+使用 Vulkan-Hpp RAII 管理同步资源。
+采用核心 Synchronization2 提交接口。
+先建立正确的单帧渲染流程，
+多帧并行留到 03.3.3 Frames in Flight。
 
 **进度维护原则：**
 

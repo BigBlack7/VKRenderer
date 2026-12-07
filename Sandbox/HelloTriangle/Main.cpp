@@ -157,6 +157,10 @@ private:
     vk::raii::CommandPool mCommandPool{nullptr};
     vk::raii::CommandBuffer mCommandBuffer{nullptr};
 
+    vk::raii::Semaphore mImageAvailableSemaphore{nullptr};
+    std::vector<vk::raii::Semaphore> mRenderFinishedSemaphores; // 数量与 Swapchain Images 数量相同
+    vk::raii::Fence mInFlightFence{nullptr};
+
     // ========================Member functions========================
 public:
     void run()
@@ -289,8 +293,11 @@ private:
         createCommandPool();
         createCommandBuffer();
 
+        createSyncObjects();
+
 #ifndef NDEBUG
         testDrawCommandRecording();
+        testSyncObjects();
 #endif
     }
 
@@ -943,6 +950,33 @@ private:
 #endif
     }
 
+    void createSyncObjects()
+    {
+        // 作为 Image Available Semaphore
+        const vk::SemaphoreCreateInfo semaphoreInfo{};
+        mImageAvailableSemaphore = vk::raii::Semaphore(mDevice, semaphoreInfo);
+
+        // 创建对应数量的 Render Finished Semaphore
+        const uint32_t semaphoreCount = static_cast<uint32_t>(mSwapChainImages.size());
+        mRenderFinishedSemaphores.reserve(semaphoreCount);
+        for (uint32_t i = 0; i < semaphoreCount; ++i)
+        {
+            mRenderFinishedSemaphores.emplace_back(mDevice, semaphoreInfo);
+        }
+
+        // 创建初始状态为 Signaled 的 Fence
+        const vk::FenceCreateInfo fenceInfo{
+            .flags = vk::FenceCreateFlagBits::eSignaled};
+        mInFlightFence = vk::raii::Fence(mDevice, fenceInfo);
+
+#ifndef NDEBUG
+        std::cout << "Synchronization objects created successfully\n";
+        std::cout << "Image Available Semaphore created\n";
+        std::cout << "Render Finished Semaphore Count: " << mRenderFinishedSemaphores.size() << '\n';
+        std::cout << "In-Flight Fence created with initial state Signaled\n";
+#endif
+    }
+
     void transitionSwapChainImageLayout(
         uint32_t imageIndex,
         vk::ImageLayout oldLayout,
@@ -991,6 +1025,33 @@ private:
         }
         mCommandBuffer.reset({});
         std::cout << "Draw command recording test completed\n";
+    }
+
+    void testSyncObjects()
+    {
+        const vk::Result result01 = mInFlightFence.getStatus();
+        std::cout << "In-Flight Fence Status: " << vk::to_string(result01) << '\n';
+
+        const vk::Result result02 = mDevice.waitForFences(*mInFlightFence, vk::True, 0);
+        std::cout << "Wait for In-Flight Fence Result: " << vk::to_string(result02) << '\n';
+
+        const vk::FenceCreateInfo fenceInfo{};
+        vk::raii::Fence testFence01(mDevice, fenceInfo);
+        const vk::Result result03 = testFence01.getStatus();
+        const vk::Result result04 = mDevice.waitForFences(*testFence01, vk::True, 0);
+        std::cout << "Test Fence Status: " << vk::to_string(result03) << ", Wait Result: " << vk::to_string(result04) << '\n';
+
+        vk::raii::Fence testFence02(mDevice, vk::FenceCreateInfo{.flags = vk::FenceCreateFlagBits::eSignaled});
+        const vk::Result result05 = testFence02.getStatus();
+        mDevice.resetFences(*testFence02);
+        const vk::Result result06 = testFence02.getStatus();
+        const vk::Result result07 = mDevice.waitForFences(*testFence02, vk::True, 0);
+        std::cout << "Test Fence Reset: Status Before Reset: " << vk::to_string(result05) << ", Status After Reset: " << vk::to_string(result06) << ", Wait Result: " << vk::to_string(result07) << '\n';
+
+        const vk::Result result08 = mInFlightFence.getStatus();
+        std::cout << "In-Flight Fence Status After Test: " << vk::to_string(result08) << '\n';
+
+        std::cout << "mRenderFinishedSemaphores.size() == mSwapChainImages.size()" << (mRenderFinishedSemaphores.size() == mSwapChainImages.size() ? " (True)" : " (False)") << '\n';
     }
 #endif
 
