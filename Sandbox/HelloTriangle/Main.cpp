@@ -28,6 +28,7 @@
 
 constexpr int kWindowWidth = 800;
 constexpr int kWindowHeight = 600;
+constexpr uint64_t kAcquireTimeoutNs = 1'000'000'000ULL;
 
 #ifdef NDEBUG
 constexpr bool kEnableValidationLayers = false;
@@ -292,12 +293,12 @@ private:
 
         createCommandPool();
         createCommandBuffer();
-
         createSyncObjects();
 
 #ifndef NDEBUG
         testDrawCommandRecording();
         testSyncObjects();
+        testAcquireNextImage();
 #endif
     }
 
@@ -964,7 +965,7 @@ private:
             mRenderFinishedSemaphores.emplace_back(mDevice, semaphoreInfo);
         }
 
-        // 创建初始状态为 Signaled 的 Fence
+        // 创建初始状态为 Signaled 的 Fence, 以便在第一次渲染循环中无需等待 Fence 就能提交命令缓冲区
         const vk::FenceCreateInfo fenceInfo{
             .flags = vk::FenceCreateFlagBits::eSignaled};
         mInFlightFence = vk::raii::Fence(mDevice, fenceInfo);
@@ -1085,6 +1086,85 @@ private:
         }
 
         std::cout << "Synchronization objects test passed\n";
+    }
+
+    void testAcquireNextImage()
+    {
+        // TODO 1:
+        // 创建初始为 Unsignaled 的临时 Acquire Fence
+        vk::raii::Fence acquireFence(mDevice, vk::FenceCreateInfo{});
+
+        // TODO 2:
+        // 使用 Fence-only 方式获取一张 Image
+        const auto [result, imageIndex] = mSwapChain.acquireNextImage(kAcquireTimeoutNs, nullptr, *acquireFence);
+
+        // TODO 3:
+        // 检查 Acquire Result
+        // eSuccess / eSuboptimalKHR 为有效获取
+        // 其他返回结果使本次实验失败
+        if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR)
+        {
+            throw std::runtime_error("Failed to acquire next image, result: " + vk::to_string(result));
+        }
+
+        // TODO 4:
+        // 等待 Acquire Fence 完成
+        try
+        {
+            vk::Result waitResult;
+            do
+            {
+                waitResult = mDevice.waitForFences(*acquireFence, vk::True, std::numeric_limits<uint64_t>::max());
+
+            } while (waitResult == vk::Result::eTimeout);
+            if (waitResult != vk::Result::eSuccess)
+            {
+                std::abort();
+            }
+        }
+        catch (const vk::DeviceLostError &)
+        {
+            throw;
+        }
+        catch (...)
+        {
+            std::abort();
+        }
+
+        // TODO 5:
+        // 检查 Image Index 范围
+        if (imageIndex >= mSwapChainImages.size())
+        {
+            throw std::runtime_error("mSwapChainImages Acquired image index out of range: " + std::to_string(imageIndex));
+        }
+        if (imageIndex >= mSwapChainImageViews.size())
+        {
+            throw std::runtime_error("mSwapChainImageViews Acquired image index out of range: " + std::to_string(imageIndex));
+        }
+        if (imageIndex >= mRenderFinishedSemaphores.size())
+        {
+            throw std::runtime_error("mRenderFinishedSemaphores Acquired image index out of range: " + std::to_string(imageIndex));
+        }
+        
+        // TODO 6:
+        // 针对获取的 Image 录制 Command Buffer
+        recordCommandBuffer(imageIndex);
+
+        // TODO 7:
+        // Reset Command Buffer
+        mCommandBuffer.reset({});
+
+        // TODO 8:
+        // 验证正式 In-Flight Fence 状态没有改变
+        const vk::Result inFlightFenceStatus = mInFlightFence.getStatus();
+        if (inFlightFenceStatus != vk::Result::eSuccess)
+        {
+            throw std::runtime_error("In-Flight Fence state changed unexpectedly, status: " + vk::to_string(inFlightFenceStatus));
+        }
+
+        // TODO 9:
+        // 输出实验通过信息
+        std::cout << "Acquire Next Image test passed, acquired image index: " << imageIndex << '\n';
     }
 #endif
 
