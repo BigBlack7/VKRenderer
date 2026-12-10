@@ -170,6 +170,7 @@ public:
         {
             initWindow();
             initVulkan();
+            renderOnce();
             mainLoop();
         }
         catch (...)
@@ -298,7 +299,6 @@ private:
 #ifndef NDEBUG
         testDrawCommandRecording();
         testSyncObjects();
-        testAcquireNextImage();
 #endif
     }
 
@@ -965,7 +965,7 @@ private:
             mRenderFinishedSemaphores.emplace_back(mDevice, semaphoreInfo);
         }
 
-        // 创建初始状态为 Signaled 的 Fence, 以便在第一次渲染循环中无需等待 Fence 就能提交命令缓冲区
+        // 创建初始状态为 Signaled 的 Fence, 使第一帧等待 Fence 时能够立即返回, 无需为首帧单独设计等待逻辑
         const vk::FenceCreateInfo fenceInfo{
             .flags = vk::FenceCreateFlagBits::eSignaled};
         mInFlightFence = vk::raii::Fence(mDevice, fenceInfo);
@@ -1013,6 +1013,23 @@ private:
 
         // 录制 Pipeline Barrier
         mCommandBuffer.pipelineBarrier2(dependencyInfo);
+    }
+
+    void waitForInFlightFence()
+    {
+        vk::Result result;
+        do
+        {
+            // 使用 mDevice.waitForFences() 等待 mInFlightFence
+            result = mDevice.waitForFences(*mInFlightFence, vk::True, std::numeric_limits<uint64_t>::max());
+
+        } while (result == vk::Result::eTimeout);
+
+        // 确认结果为 eSuccess, 否则抛出异常
+        if (result != vk::Result::eSuccess)
+        {
+            throw std::runtime_error("Failed to wait for in-flight fence");
+        }
     }
 
 #ifndef NDEBUG
@@ -1086,85 +1103,6 @@ private:
         }
 
         std::cout << "Synchronization objects test passed\n";
-    }
-
-    void testAcquireNextImage()
-    {
-        // TODO 1:
-        // 创建初始为 Unsignaled 的临时 Acquire Fence
-        vk::raii::Fence acquireFence(mDevice, vk::FenceCreateInfo{});
-
-        // TODO 2:
-        // 使用 Fence-only 方式获取一张 Image
-        const auto [result, imageIndex] = mSwapChain.acquireNextImage(kAcquireTimeoutNs, nullptr, *acquireFence);
-
-        // TODO 3:
-        // 检查 Acquire Result
-        // eSuccess / eSuboptimalKHR 为有效获取
-        // 其他返回结果使本次实验失败
-        if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR)
-        {
-            throw std::runtime_error("Failed to acquire next image, result: " + vk::to_string(result));
-        }
-
-        // TODO 4:
-        // 等待 Acquire Fence 完成
-        try
-        {
-            vk::Result waitResult;
-            do
-            {
-                waitResult = mDevice.waitForFences(*acquireFence, vk::True, std::numeric_limits<uint64_t>::max());
-
-            } while (waitResult == vk::Result::eTimeout);
-            if (waitResult != vk::Result::eSuccess)
-            {
-                std::abort();
-            }
-        }
-        catch (const vk::DeviceLostError &)
-        {
-            throw;
-        }
-        catch (...)
-        {
-            std::abort();
-        }
-
-        // TODO 5:
-        // 检查 Image Index 范围
-        if (imageIndex >= mSwapChainImages.size())
-        {
-            throw std::runtime_error("mSwapChainImages Acquired image index out of range: " + std::to_string(imageIndex));
-        }
-        if (imageIndex >= mSwapChainImageViews.size())
-        {
-            throw std::runtime_error("mSwapChainImageViews Acquired image index out of range: " + std::to_string(imageIndex));
-        }
-        if (imageIndex >= mRenderFinishedSemaphores.size())
-        {
-            throw std::runtime_error("mRenderFinishedSemaphores Acquired image index out of range: " + std::to_string(imageIndex));
-        }
-        
-        // TODO 6:
-        // 针对获取的 Image 录制 Command Buffer
-        recordCommandBuffer(imageIndex);
-
-        // TODO 7:
-        // Reset Command Buffer
-        mCommandBuffer.reset({});
-
-        // TODO 8:
-        // 验证正式 In-Flight Fence 状态没有改变
-        const vk::Result inFlightFenceStatus = mInFlightFence.getStatus();
-        if (inFlightFenceStatus != vk::Result::eSuccess)
-        {
-            throw std::runtime_error("In-Flight Fence state changed unexpectedly, status: " + vk::to_string(inFlightFenceStatus));
-        }
-
-        // TODO 9:
-        // 输出实验通过信息
-        std::cout << "Acquire Next Image test passed, acquired image index: " << imageIndex << '\n';
     }
 #endif
 
@@ -1242,6 +1180,122 @@ private:
 
         // 10. 结束命令录制
         mCommandBuffer.end();
+    }
+
+    void submitDrawCommands(uint32_t imageIndex)
+    {
+        // 1. 组装 Wait Semaphore Info
+        const vk::SemaphoreSubmitInfo waitInfo{
+            .semaphore = *mImageAvailableSemaphore,
+            .value = 0,
+            .stageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+            .deviceIndex = 0};
+
+        // 2. 组装 Command Buffer Info
+        const vk::CommandBufferSubmitInfo commandBufferInfo{
+            .commandBuffer = *mCommandBuffer,
+            .deviceMask = 1};
+
+        // 3. 组装 Signal Semaphore Info
+        const vk::SemaphoreSubmitInfo signalInfo{
+            .semaphore = *mRenderFinishedSemaphores.at(imageIndex),
+            .value = 0,
+            .stageMask = vk::PipelineStageFlagBits2::eAllCommands,
+            .deviceIndex = 0};
+
+        // 4. 组装 SubmitInfo2
+        const vk::SubmitInfo2 submitInfo{
+            .flags = {},
+            .waitSemaphoreInfoCount = 1,
+            .pWaitSemaphoreInfos = &waitInfo,
+            .commandBufferInfoCount = 1,
+            .pCommandBufferInfos = &commandBufferInfo,
+            .signalSemaphoreInfoCount = 1,
+            .pSignalSemaphoreInfos = &signalInfo};
+
+        // 5. Reset In-Flight Fence
+        mDevice.resetFences(*mInFlightFence);
+
+        // 6. 调用 submit2()
+        mGraphicsQueue.submit2(submitInfo, *mInFlightFence);
+    }
+
+    void renderOnce()
+    {
+        // 1. 等待上一轮 Graphics Fence
+        waitForInFlightFence();
+
+        // 2. 使用正式 ImageAvailable Semaphore 获取图像
+        const auto [result, imageIndex] = mSwapChain.acquireNextImage(kAcquireTimeoutNs, *mImageAvailableSemaphore, nullptr);
+
+        // 3. 检查 Acquire Result
+        // 只接受 eSuccess / eSuboptimalKHR
+        // 其他结果终止本次实验
+        if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR)
+        {
+            throw std::runtime_error("Failed to acquire swapchain image");
+        }
+
+        // 从成功 Acquire 开始，
+        // 到 Graphics Fence 完成等待之前，
+        // 必须保护尚未完成的设备 / WSI 操作。
+        try
+        {
+            // 4. 验证 Image Index
+            if (imageIndex >= mSwapChainImages.size())
+            {
+                throw std::runtime_error("mSwapChainImages Acquired image index out of range: " + std::to_string(imageIndex));
+            }
+            if (imageIndex >= mSwapChainImageViews.size())
+            {
+                throw std::runtime_error("mSwapChainImageViews Acquired image index out of range: " + std::to_string(imageIndex));
+            }
+            if (imageIndex >= mRenderFinishedSemaphores.size())
+            {
+                throw std::runtime_error("mRenderFinishedSemaphores Acquired image index out of range: " + std::to_string(imageIndex));
+            }
+
+            // 5. 录制绘制命令
+            recordCommandBuffer(imageIndex);
+
+            // 6. 提交命令
+            submitDrawCommands(imageIndex);
+
+            // 7. 等待本次 Graphics Submission 完成
+            waitForInFlightFence();
+        }
+        catch (const vk::DeviceLostError &)
+        {
+            throw;
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr
+                << "Fatal error during single-frame submission: "
+                << e.what() << '\n';
+
+            std::abort();
+        }
+        catch (...)
+        {
+            std::abort();
+        }
+
+        // TODO:
+        // 8. 确认正式 Fence 状态为 Signaled
+        const vk::Result fenceStatus = mInFlightFence.getStatus();
+        if (fenceStatus != vk::Result::eSuccess)
+        {
+            throw std::runtime_error("In-Flight Fence not signaled after submission, status: " + std::to_string(static_cast<int>(fenceStatus)));
+        }
+
+        // 9. 将 Command Buffer 恢复至 Initial
+        mCommandBuffer.reset({});
+
+        // 10. 输出实验通过信息
+        std::cout << "Single-frame submission completed successfully for image index: " << imageIndex << '\n';
+        std::cout << "Fence status after submission: " << vk::to_string(fenceStatus) << '\n';
+        std::cout << "Command Buffer reset to initial state\n";
     }
 };
 
