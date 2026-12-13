@@ -181,6 +181,7 @@ public:
         }
         catch (...)
         {
+            (void)finishOutstandingWork();
             cleanup();
             throw;
         }
@@ -602,7 +603,7 @@ private:
             features.get<vk::PhysicalDeviceSwapchainMaintenance1FeaturesKHR>().swapchainMaintenance1;
         if (!supportsRequiredFeatures)
         {
-            std::cerr << "Device does not support required features: shaderDrawParameters, dynamicRendering, synchronization2, extendedDynamicState\n";
+            std::cerr << "Device does not support required features: shaderDrawParameters, dynamicRendering, synchronization2, extendedDynamicState, swapchainMaintenance1\n";
             return false;
         }
         return true;
@@ -650,7 +651,7 @@ private:
                             {.extendedDynamicState = true},
                             {.swapchainMaintenance1 = true}};
 
-        // 指定所需的设备扩展, 这里仅启用 VK_KHR_swapchain 扩展
+        // 指定所需的设备扩展, 这里仅启用 VK_KHR_swapchain, VK_KHR_swapchain_maintenance1 扩展, 以支持交换链操作和维护功能
         const std::vector<const char *> requiredDeviceExtensions{vk::KHRSwapchainExtensionName, vk::KHRSwapchainMaintenance1ExtensionName};
 
         vk::DeviceCreateInfo deviceCreateInfo{
@@ -1038,7 +1039,7 @@ private:
             .flags = vk::FenceCreateFlagBits::eSignaled};
         mInFlightFence = vk::raii::Fence(mDevice, fenceInfo);
 
-        // 创建对应数量的 Present Fence, 用于在提交呈现命令后等待 GPU 完成呈现操作
+        // 创建对应数量的 Present Fence, 用于呈现资源的安全释放
         const vk::FenceCreateInfo presentFenceInfo{};
         mPresentFences.reserve(mSwapChainImages.size());
         for (std::size_t i = 0; i < mSwapChainImages.size(); ++i)
@@ -1117,12 +1118,13 @@ private:
             return;
         }
 
-        // 等待 mPresentFences[imageIndex], 检查等待结果, 只有等待成功才将 pending 设置为 0
-        vk::Result result;
-        do
+        const vk::Result result = mDevice.waitForFences(*mPresentFences.at(imageIndex), vk::True, kPresentFenceTimeoutNs);
+        if (result != vk::Result::eSuccess)
         {
-            result = mDevice.waitForFences(*mPresentFences.at(imageIndex), vk::True, kPresentFenceTimeoutNs);
-        } while (result == vk::Result::eTimeout);
+            throw std::runtime_error("Failed to wait for Present Fence[" + std::to_string(imageIndex) + "]: " + vk::to_string(result));
+        }
+        // 只有成功确认 Fence 完成后, 才能清除跟踪状态
+        pending = 0;
     }
 
 #ifndef NDEBUG
@@ -1315,58 +1317,43 @@ private:
 
     void drawFrame()
     {
-        // 1. 等待上一轮 Graphics Fence
+        // 1. 等待上一帧 Graphics Submission 完成
         waitForInFlightFence();
 
-        // 2. 使用正式 ImageAvailable Semaphore 获取图像
+        // 2. 获取本次 Swapchain Image
         const auto [result, imageIndex] = mSwapChain.acquireNextImage(kAcquireTimeoutNs, *mImageAvailableSemaphore, nullptr);
 
-        // 3. 检查 Acquire Result
-        // 只接受 eSuccess / eSuboptimalKHR
-        // 其他结果终止本次实验
+        // 3. 未获取图像, 本帧直接跳过
+        if (result == vk::Result::eTimeout || result == vk::Result::eNotReady)
+        {
+            return;
+        }
         if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR)
         {
-            throw std::runtime_error("Failed to acquire swapchain image");
+            throw std::runtime_error("Failed to acquire swapchain image: " + vk::to_string(result));
         }
 
-        // 从成功 Acquire 开始,
-        // 到 Graphics Fence 完成等待之前,
-        // 必须保护尚未完成的设备 / WSI 操作
+        // 4. 保护已经成功安排的 Acquire 同步操作
         try
         {
-            // 4. 验证 Image Index 与各资源集合范围
-            if (imageIndex >= mSwapChainImages.size())
+            if (imageIndex >= mSwapChainImages.size() ||
+                imageIndex >= mSwapChainImageViews.size() ||
+                imageIndex >= mRenderFinishedSemaphores.size() ||
+                imageIndex >= mPresentFences.size() ||
+                imageIndex >= mPresentFencePending.size())
             {
-                throw std::runtime_error("mSwapChainImages Acquired image index out of range: " + std::to_string(imageIndex));
-            }
-            if (imageIndex >= mSwapChainImageViews.size())
-            {
-                throw std::runtime_error("mSwapChainImageViews Acquired image index out of range: " + std::to_string(imageIndex));
-            }
-            if (imageIndex >= mRenderFinishedSemaphores.size())
-            {
-                throw std::runtime_error("mRenderFinishedSemaphores Acquired image index out of range: " + std::to_string(imageIndex));
-            }
-            if (imageIndex >= mPresentFences.size())
-            {
-                throw std::runtime_error("mPresentFences Acquired image index out of range: " + std::to_string(imageIndex));
-            }
-            if (imageIndex >= mPresentFencePending.size())
-            {
-                throw std::runtime_error("mPresentFencePending Acquired image index out of range: " + std::to_string(imageIndex));
+                throw std::runtime_error("Acquired image index out of range: " + std::to_string(imageIndex));
             }
 
+            // 5. 等待对应的历史 Present Fence
             waitForPresentFence(imageIndex);
-            mCommandBuffer.reset({});
 
-            // 5. 录制绘制命令
+            // 6. 重置并录制 Command Buffer
+            mCommandBuffer.reset({});
             recordCommandBuffer(imageIndex);
 
-            // 6. 提交命令
+            // 7. Reset Graphics Fence 并提交绘制
             submitDrawCommands(imageIndex);
-
-            // 7. 等待本次 Graphics Submission 完成
-            waitForInFlightFence();
         }
         catch (const vk::DeviceLostError &)
         {
@@ -1374,7 +1361,7 @@ private:
         }
         catch (const std::exception &e)
         {
-            std::cerr << "Fatal error during single-frame submission: " << e.what() << '\n';
+            std::cerr << "Fatal error during frame submission: " << e.what() << '\n';
             std::abort();
         }
         catch (...)
@@ -1382,20 +1369,8 @@ private:
             std::abort();
         }
 
-        // 8. 确认正式 Fence 状态为 Signaled
-        const vk::Result fenceStatus = mInFlightFence.getStatus();
-        if (fenceStatus != vk::Result::eSuccess)
-        {
-            throw std::runtime_error("In-Flight Fence not signaled after submission, status: " + std::to_string(static_cast<int>(fenceStatus)));
-        }
-
-        // 9. 将 Command Buffer 恢复至 Initial
-        mCommandBuffer.reset({});
-
-        // 10. 输出实验通过信息
-        std::cout << "Single-frame submission completed successfully for image index: " << imageIndex << '\n';
-        std::cout << "Fence status after submission: " << vk::to_string(fenceStatus) << '\n';
-        std::cout << "Command Buffer reset to initial state\n";
+        // 8. 提交呈现请求
+        presentImage(imageIndex);
     }
 
     void presentImage(uint32_t imageIndex)
