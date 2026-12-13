@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="3370" viewBox="0 0 2400 3370" role="img" aria-labelledby="title desc">
+<title id="title">VKRenderer — M1 单帧渲染完整生命周期</title>
+<desc id="desc">可编辑的矢量教学笔记：资源归属、Host 调用顺序、设备与 WSI 执行依赖、状态流转、安全复用及退出异常路径。</desc>
+<defs><marker id="arrow-53677d" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#53677d"/></marker><marker id="arrow-06796f" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#06796f"/></marker><marker id="arrow-245da8" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#245da8"/></marker><marker id="arrow-237548" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#237548"/></marker><marker id="arrow-9c5d15" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#9c5d15"/></marker><marker id="arrow-b0443e" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#b0443e"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, Segoe UI, sans-serif">
+<rect width="2400" height="3370" fill="#f4f7fb"/>
+<rect x="0" y="0" width="2400" height="146" rx="0" fill="#182a3d" stroke="#182a3d" stroke-width="1.8"/>
+<text x="60" y="54" font-size="46" font-weight="700" fill="#ffffff" text-anchor="start">VKRenderer / M1 — 单帧渲染完整生命周期</text>
+<text x="60" y="97" font-size="25" font-weight="400" fill="#d2e2f3" text-anchor="start">Single Frame in Flight · Vulkan 1.4 · Vulkan-Hpp RAII · Dynamic Rendering · Synchronization2 · Maintenance1</text>
+<text x="60" y="129" font-size="22" font-weight="400" fill="#d2e2f3" text-anchor="start">源码基线 006e190f  |  2026-12-13  |  Host 调用顺序与设备实际执行分离；箭头表示依赖，不代表固定耗时。</text>
+<rect x="60" y="166" width="52" height="46" rx="8" fill="#182a3d" stroke="#182a3d" stroke-width="1.8"/>
+<text x="86" y="199" font-size="25" font-weight="700" fill="#ffffff" text-anchor="middle">01</text>
+<text x="130" y="199" font-size="36" font-weight="700" fill="#182a3d" text-anchor="start">资源归属与创建</text>
+<text x="130" y="234" font-size="22" font-weight="400" fill="#52657a" text-anchor="start">N = mSwapChainImages.size()（当前实测 N = 3）；单帧资源只有一份，呈现资源按 Image Index 分配。</text>
+<rect x="60" y="247" width="555" height="232" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="61" y="248" width="553" height="7" rx="4" fill="#53677d"/>
+<text x="80" y="290" font-size="27" font-weight="700" fill="#53677d" text-anchor="start">长生命周期 · Device / WSI</text>
+<text x="80" y="330" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Context → Instance / Debug Messenger</text>
+<text x="80" y="361" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Window + Instance → Surface</text>
+<text x="80" y="392" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Physical Device → Device → Queue</text>
+<text x="80" y="423" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Device + Surface → Swapchain；View 归应用。</text>
+<text x="80" y="454" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Graphics/Present 同队列，无跨族转移。</text>
+<rect x="635" y="247" width="555" height="232" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="636" y="248" width="553" height="7" rx="4" fill="#245da8"/>
+<text x="655" y="290" font-size="27" font-weight="700" fill="#245da8" text-anchor="start">Frame Resources × 1</text>
+<text x="655" y="332" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">Command Pool → Primary CB</text>
+<text x="655" y="366" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">SA · mImageAvailableSemaphore：U</text>
+<text x="655" y="400" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">GF · mInFlightFence：S（首帧）</text>
+<text x="655" y="434" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">由 Graphics Fence 保护复用。</text>
+<rect x="1210" y="247" width="555" height="232" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="1211" y="248" width="553" height="7" rx="4" fill="#06796f"/>
+<text x="1230" y="290" font-size="27" font-weight="700" fill="#06796f" text-anchor="start">Swapchain Resources × N</text>
+<text x="1230" y="331" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Image[i] / ImageView[i]</text>
+<text x="1230" y="363" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">RF[i] · RenderFinished：U</text>
+<text x="1230" y="395" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">PF[i] · Present Fence：U；pending=0</text>
+<text x="1230" y="427" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">与实际返回的 imageIndex 一一对应。</text>
+<rect x="1785" y="247" width="555" height="232" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="1786" y="248" width="553" height="7" rx="4" fill="#654799"/>
+<text x="1805" y="290" font-size="27" font-weight="700" fill="#654799" text-anchor="start">临时 CPU 数据 / 静态资源</text>
+<text x="1805" y="332" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">SubmitInfo2 / PresentInfoKHR / Barrier2：调</text>
+<text x="1805" y="366" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">用或录制期间有效。</text>
+<text x="1805" y="400" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">Pipeline/Layout 跨帧存活；Shader Module 在</text>
+<text x="1805" y="434" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">Pipeline 创建后可释放。</text>
+<rect x="60" y="509" width="52" height="46" rx="8" fill="#182a3d" stroke="#182a3d" stroke-width="1.8"/>
+<text x="86" y="542" font-size="25" font-weight="700" fill="#ffffff" text-anchor="middle">02</text>
+<text x="130" y="542" font-size="36" font-weight="700" fill="#182a3d" text-anchor="start">Host 调用链 · drawFrame()</text>
+<text x="130" y="577" font-size="22" font-weight="400" fill="#52657a" text-anchor="start">严格按 CPU 代码顺序；Acquire、Submit 和 Present 返回不表示其异步操作已经完成。</text>
+<rect x="60" y="590" width="306" height="222" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="61" y="591" width="304" height="7" rx="4" fill="#245da8"/>
+<text x="80" y="630" font-size="24" font-weight="700" fill="#245da8" text-anchor="start">1  Wait Graphics Fence</text>
+<text x="80" y="669" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">waitForInFlightFence()</text>
+<text x="80" y="700" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">上一帧完成证明；首帧 S。</text>
+<text x="80" y="731" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">允许复用 CB 与 Acquire</text>
+<text x="80" y="762" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Semaphore。</text>
+<path d="M369,700 H386" fill="none" stroke="#53677d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-53677d)"/>
+<rect x="391" y="590" width="306" height="222" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="392" y="591" width="304" height="7" rx="4" fill="#06796f"/>
+<text x="411" y="630" font-size="24" font-weight="700" fill="#06796f" text-anchor="start">2  Acquire</text>
+<text x="411" y="669" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">acquireNextImage(1s, SA)</text>
+<text x="411" y="700" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">返回 result + i；安排 SA</text>
+<text x="411" y="731" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Signal。</text>
+<text x="411" y="762" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">索引不等于帧序号。</text>
+<path d="M700,700 H717" fill="none" stroke="#53677d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-53677d)"/>
+<rect x="722" y="590" width="306" height="222" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="723" y="591" width="304" height="7" rx="4" fill="#06796f"/>
+<text x="742" y="630" font-size="24" font-weight="700" fill="#06796f" text-anchor="start">3  Wait Present</text>
+<text x="742" y="664" font-size="24" font-weight="700" fill="#06796f" text-anchor="start">Fence[i]</text>
+<text x="742" y="703" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">pending=0 则跳过；否则</text>
+<text x="742" y="734" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">等待历史 PF[i]。</text>
+<text x="742" y="765" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">成功才 pending=0。</text>
+<path d="M1031,700 H1048" fill="none" stroke="#53677d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-53677d)"/>
+<rect x="1053" y="590" width="306" height="222" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="1054" y="591" width="304" height="7" rx="4" fill="#245da8"/>
+<text x="1073" y="630" font-size="24" font-weight="700" fill="#245da8" text-anchor="start">4  Reset + Record CB</text>
+<text x="1073" y="669" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">reset() → begin()</text>
+<text x="1073" y="700" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">录制 Barrier / Rendering /</text>
+<text x="1073" y="731" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Draw / Barrier → end()。</text>
+<text x="1073" y="762" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">只是录制，不访问图像。</text>
+<path d="M1362,700 H1379" fill="none" stroke="#53677d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-53677d)"/>
+<rect x="1384" y="590" width="306" height="222" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="1385" y="591" width="304" height="7" rx="4" fill="#245da8"/>
+<text x="1404" y="630" font-size="24" font-weight="700" fill="#245da8" text-anchor="start">5  Submit2</text>
+<text x="1404" y="669" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">组装 Wait / CB / Signal</text>
+<text x="1404" y="700" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Info。</text>
+<text x="1404" y="731" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Reset GF 后 submit2()。</text>
+<text x="1404" y="762" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">安排 GPU 工作。</text>
+<path d="M1693,700 H1710" fill="none" stroke="#53677d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-53677d)"/>
+<rect x="1715" y="590" width="306" height="222" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="1716" y="591" width="304" height="7" rx="4" fill="#9c5d15"/>
+<text x="1735" y="630" font-size="24" font-weight="700" fill="#9c5d15" text-anchor="start">6  Present</text>
+<text x="1735" y="668" font-size="21" font-weight="400" fill="#182a3d" text-anchor="start">Reset PF[i]；presentKHR()</text>
+<text x="1735" y="697" font-size="21" font-weight="400" fill="#182a3d" text-anchor="start">安排 Wait RF[i]。</text>
+<text x="1735" y="726" font-size="21" font-weight="400" fill="#182a3d" text-anchor="start">正常调用归还图像；</text>
+<text x="1735" y="755" font-size="21" font-weight="400" fill="#182a3d" text-anchor="start">pending=1。</text>
+<path d="M2024,700 H2041" fill="none" stroke="#53677d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-53677d)"/>
+<rect x="2046" y="590" width="306" height="222" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="2047" y="591" width="304" height="7" rx="4" fill="#53677d"/>
+<text x="2066" y="630" font-size="24" font-weight="700" fill="#53677d" text-anchor="start">7  下一帧 / 退出</text>
+<text x="2066" y="669" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">glfwPollEvents()</text>
+<text x="2066" y="700" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">继续：回到步骤 1。</text>
+<text x="2066" y="731" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">关闭：停止提交，走退出</text>
+<text x="2066" y="762" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">同步。</text>
+<rect x="60" y="830" width="1125" height="100" rx="10" fill="#eaf6f3" stroke="#c6d2de" stroke-width="1.8"/>
+<text x="78" y="864" font-size="24" font-weight="700" fill="#06796f" text-anchor="start">Acquire 分支</text>
+<text x="78" y="899" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Timeout / NotReady：未获取图像，直接 return；不 Reset GF。Success / Suboptimal：继续。</text>
+<rect x="1205" y="830" width="1135" height="100" rx="10" fill="#fff7eb" stroke="#c6d2de" stroke-width="1.8"/>
+<text x="1223" y="864" font-size="24" font-weight="700" fill="#9c5d15" text-anchor="start">Present 分支</text>
+<text x="1223" y="899" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Success / Suboptimal：继续下一帧。OutOfDate / SurfaceLost 与入队失败的处理不同，见 05。</text>
+<rect x="60" y="960" width="52" height="46" rx="8" fill="#182a3d" stroke="#182a3d" stroke-width="1.8"/>
+<text x="86" y="993" font-size="25" font-weight="700" fill="#ffffff" text-anchor="middle">03</text>
+<text x="130" y="993" font-size="36" font-weight="700" fill="#182a3d" text-anchor="start">设备 / WSI 执行依赖 · 不是 Host 时间轴</text>
+<text x="130" y="1028" font-size="22" font-weight="400" fill="#52657a" text-anchor="start">关键链从 Acquire 同步到最终布局转换与 RF Signal；Graphics Fence 与 Present Wait 无固定相对完成顺序。</text>
+<rect x="60" y="1040" width="355" height="204" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="61" y="1041" width="353" height="7" rx="4" fill="#06796f"/>
+<text x="80" y="1082" font-size="26" font-weight="700" fill="#06796f" text-anchor="start">WSI → SA Signal</text>
+<text x="80" y="1123" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">先前图像使用满足获取同步条</text>
+<text x="80" y="1155" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">件。</text>
+<text x="80" y="1187" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">SA：U → S</text>
+<text x="80" y="1219" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Acquire 可能已提前返回 i。</text>
+<path d="M418,1143 H437" fill="none" stroke="#06796f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-06796f)"/>
+<rect x="443" y="1040" width="355" height="204" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="444" y="1041" width="353" height="7" rx="4" fill="#06796f"/>
+<text x="463" y="1082" font-size="26" font-weight="700" fill="#06796f" text-anchor="start">Graphics Wait SA</text>
+<text x="463" y="1123" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Wait stage =</text>
+<text x="463" y="1155" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">ColorAttachmentOutput</text>
+<text x="463" y="1187" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">消费 SA：S → U</text>
+<text x="463" y="1219" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">约束相关设备操作。</text>
+<path d="M801,1143 H820" fill="none" stroke="#06796f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-06796f)"/>
+<rect x="826" y="1040" width="355" height="204" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="827" y="1041" width="353" height="7" rx="4" fill="#245da8"/>
+<text x="846" y="1082" font-size="26" font-weight="700" fill="#245da8" text-anchor="start">Barrier 1</text>
+<text x="846" y="1123" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Undefined →</text>
+<text x="846" y="1155" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">ColorAttachmentOptimal</text>
+<text x="846" y="1187" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">src: CAO / None</text>
+<text x="846" y="1219" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">dst: CAO / ColorWrite</text>
+<path d="M1184,1143 H1203" fill="none" stroke="#245da8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-245da8)"/>
+<rect x="1209" y="1040" width="355" height="204" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="1210" y="1041" width="353" height="7" rx="4" fill="#245da8"/>
+<text x="1229" y="1082" font-size="26" font-weight="700" fill="#245da8" text-anchor="start">Dynamic Rendering</text>
+<text x="1229" y="1123" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Clear → draw(3,1,0,0)</text>
+<text x="1229" y="1155" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Pipeline / Viewport / Scissor</text>
+<text x="1229" y="1187" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">VS → Rasterization → FS</text>
+<text x="1229" y="1219" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Color Output / Store</text>
+<path d="M1567,1143 H1586" fill="none" stroke="#245da8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-245da8)"/>
+<rect x="1592" y="1040" width="355" height="204" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="1593" y="1041" width="353" height="7" rx="4" fill="#245da8"/>
+<text x="1612" y="1082" font-size="26" font-weight="700" fill="#245da8" text-anchor="start">Barrier 2</text>
+<text x="1612" y="1123" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">ColorAttachmentOptimal</text>
+<text x="1612" y="1155" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">→ PresentSrcKHR</text>
+<text x="1612" y="1187" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">src: CAO / ColorWrite</text>
+<text x="1612" y="1219" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">dst: None / None</text>
+<path d="M1950,1143 H1969" fill="none" stroke="#245da8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-245da8)"/>
+<rect x="1975" y="1040" width="355" height="204" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="1976" y="1041" width="353" height="7" rx="4" fill="#9c5d15"/>
+<text x="1995" y="1082" font-size="26" font-weight="700" fill="#9c5d15" text-anchor="start">Graphics Signal RF[i]</text>
+<text x="1995" y="1123" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Signal stage = AllCommands</text>
+<text x="1995" y="1155" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">覆盖渲染与最终布局转换。</text>
+<text x="1995" y="1187" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">RF[i]：U → S</text>
+<path d="M2152.5,1244 V1280 H1666" fill="none" stroke="#53677d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1666,1280 H510 V1297" fill="none" stroke="#237548" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-237548)"/>
+<path d="M1666,1280 V1297" fill="none" stroke="#9c5d15" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-9c5d15)"/>
+<rect x="60" y="1302" width="900" height="132" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="61" y="1303" width="898" height="7" rx="4" fill="#237548"/>
+<text x="80" y="1344" font-size="26" font-weight="700" fill="#237548" text-anchor="start">Graphics Fence Signal</text>
+<text x="80" y="1384" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">GF：U → S；覆盖本次 Submit2 的所有批次及其 Semaphore Signal。CB 已完成执行。</text>
+<rect x="985" y="1302" width="1355" height="132" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="986" y="1303" width="1353" height="7" rx="4" fill="#9c5d15"/>
+<text x="1005" y="1344" font-size="26" font-weight="700" fill="#9c5d15" text-anchor="start">Present Wait RF[i] → 呈现请求</text>
+<text x="1005" y="1386" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">等待 RF[i]：S → U；图像的可用写入对呈现引擎可见。呈现请求入队与实际显示是不同事件。</text>
+<path d="M510,1434 V1475" fill="none" stroke="#237548" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-237548)"/>
+<path d="M1666,1434 V1455" fill="none" stroke="#53677d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1666,1455 H1317 V1475" fill="none" stroke="#237548" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-237548)"/>
+<path d="M1666,1455 H2005 V1475" fill="none" stroke="#9c5d15" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-9c5d15)"/>
+<rect x="60" y="1480" width="900" height="150" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="61" y="1481" width="898" height="7" rx="4" fill="#237548"/>
+<text x="80" y="1522" font-size="26" font-weight="700" fill="#237548" text-anchor="start">Host 下一帧 Wait GF 成功</text>
+<text x="80" y="1564" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">可以 Reset / 重录 CB，再次使用 SA。</text>
+<text x="80" y="1598" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">不能据此认定旧 RF[i] 已被 Present 消费。</text>
+<rect x="985" y="1480" width="665" height="150" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="986" y="1481" width="663" height="7" rx="4" fill="#237548"/>
+<text x="1005" y="1521" font-size="25" font-weight="700" fill="#237548" text-anchor="start">Present Fence[i] Signal</text>
+<text x="1005" y="1561" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">PF[i]：U → S，pending 仍为 1。</text>
+<text x="1005" y="1593" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">提供呈现相关资源安全释放证明；不等于像素已经显示。</text>
+<rect x="1675" y="1480" width="665" height="150" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="1676" y="1481" width="663" height="7" rx="4" fill="#9c5d15"/>
+<text x="1695" y="1521" font-size="25" font-weight="700" fill="#9c5d15" text-anchor="start">Presentation Engine / 显示</text>
+<text x="1695" y="1560" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">Mailbox 可能替换待呈现图像；实际显示不是 PF 的完成条件。</text>
+<text x="1695" y="1591" font-size="22" font-weight="400" fill="#182a3d" text-anchor="start">图像后续可被再次 Acquire。</text>
+<rect x="60" y="1660" width="52" height="46" rx="8" fill="#182a3d" stroke="#182a3d" stroke-width="1.8"/>
+<text x="86" y="1693" font-size="25" font-weight="700" fill="#ffffff" text-anchor="middle">04</text>
+<text x="130" y="1693" font-size="36" font-weight="700" fill="#182a3d" text-anchor="start">对象状态流转与安全复用</text>
+<text x="130" y="1728" font-size="22" font-weight="400" fill="#52657a" text-anchor="start">U = Unsignaled；S = Signaled；pending 是 Host 跟踪标记，不是 Fence 的第三种 Vulkan 信号状态。</text>
+<rect x="60" y="1740" width="2280" height="52" rx="8" fill="#182a3d" stroke="#182a3d" stroke-width="1.8"/>
+<text x="76" y="1775" font-size="25" font-weight="700" fill="#ffffff" text-anchor="start">资源 / 角色</text>
+<text x="421" y="1775" font-size="25" font-weight="700" fill="#ffffff" text-anchor="start">初始 / 上一次使用</text>
+<text x="841" y="1775" font-size="25" font-weight="700" fill="#ffffff" text-anchor="start">当前帧 Host 操作</text>
+<text x="1361" y="1775" font-size="25" font-weight="700" fill="#ffffff" text-anchor="start">设备实际状态变化</text>
+<text x="1871" y="1775" font-size="25" font-weight="700" fill="#ffffff" text-anchor="start">复用 / 释放的依据</text>
+<rect x="60" y="1792" width="2280" height="118" fill="#ffffff" stroke="#c6d2de" stroke-width="1"/>
+<text x="75" y="1827" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">Command Buffer</text>
+<text x="75" y="1857" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">× 1</text>
+<path d="M405,1792 V1910" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="420" y="1827" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">首次 Initial；后续可能仍 Pending。</text>
+<path d="M825,1792 V1910" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="840" y="1827" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Wait GF 成功 → Reset → Initial → Recording</text>
+<text x="840" y="1857" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">→ Executable → Submit2。</text>
+<path d="M1345,1792 V1910" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1360" y="1827" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Submit 后 Pending；普通录制（flags={}）执</text>
+<text x="1360" y="1857" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">行完成 → Executable。</text>
+<path d="M1855,1792 V1910" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1870" y="1827" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Wait GF 成功后可安全 Reset / Free；</text>
+<text x="1870" y="1857" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Command Pool 需晚于 CB 销毁。</text>
+<rect x="60" y="1910" width="2280" height="118" fill="#f0f5fa" stroke="#c6d2de" stroke-width="1"/>
+<text x="75" y="1945" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">Swapchain Image[i]</text>
+<text x="75" y="1975" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">获取状态</text>
+<path d="M405,1910 V2028" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="420" y="1945" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">未获取；可能仍被 WSI 使用。</text>
+<path d="M825,1910 V2028" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="840" y="1945" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Acquire 返回 i → Acquired；选 View[i]；正常</text>
+<text x="840" y="1975" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Present 归还。</text>
+<path d="M1345,1910 V2028" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1360" y="1945" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">等待本次 Acquire 同步后才允许访问；图像被</text>
+<text x="1360" y="1975" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">归还后仍可能被 WSI 使用。</text>
+<path d="M1855,1910 V2028" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1870" y="1945" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">再次 Acquire + 等待相应同步；GF 不会归还</text>
+<text x="1870" y="1975" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">图像。</text>
+<rect x="60" y="2028" width="2280" height="118" fill="#ffffff" stroke="#c6d2de" stroke-width="1"/>
+<text x="75" y="2063" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">Swapchain Image[i]</text>
+<text x="75" y="2093" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">Image Layout</text>
+<path d="M405,2028 V2146" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="420" y="2063" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">首次 Undefined；此前正常呈现后为</text>
+<text x="420" y="2093" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">PresentSrcKHR。</text>
+<path d="M825,2028 V2146" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="840" y="2063" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Record 仅描述布局转换；</text>
+<text x="840" y="2093" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">oldLayout=Undefined 允许丢弃旧内容。</text>
+<path d="M1345,2028 V2146" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1360" y="2063" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">GPU 执行 Barrier 1 → CAO；</text>
+<text x="1360" y="2093" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Clear/Draw/Store；Barrier 2 →</text>
+<text x="1360" y="2123" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">PresentSrcKHR。</text>
+<path d="M1855,2028 V2146" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1870" y="2063" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Present 等 RF[i]；下次使用仍需 Acquire 同</text>
+<text x="1870" y="2093" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">步。丢弃旧内容不能省略同步。</text>
+<rect x="60" y="2146" width="2280" height="118" fill="#f0f5fa" stroke="#c6d2de" stroke-width="1"/>
+<text x="75" y="2181" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">SA · ImageAvailable</text>
+<text x="75" y="2211" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">Binary × 1</text>
+<path d="M405,2146 V2264" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="420" y="2181" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">首次 U；进入后续帧时旧 Wait 可能尚</text>
+<text x="420" y="2211" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">未执行。</text>
+<path d="M825,2146 V2264" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="840" y="2181" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Acquire 安排 Signal；submit2() 安排 Wait。</text>
+<path d="M1345,2146 V2264" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1360" y="2181" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Acquire Signal：U → S；Graphics Wait：S</text>
+<text x="1360" y="2211" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">→ U。</text>
+<path d="M1855,2146 V2264" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1870" y="2181" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">对应 Graphics Fence Wait 成功才证明上一</text>
+<text x="1870" y="2211" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">轮已消费且无未完成操作。</text>
+<rect x="60" y="2264" width="2280" height="118" fill="#ffffff" stroke="#c6d2de" stroke-width="1"/>
+<text x="75" y="2299" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">RF[i] · RenderFinished</text>
+<text x="75" y="2329" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">Binary × N</text>
+<path d="M405,2264 V2382" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="420" y="2299" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">首次 U；后续旧 Present Wait 可能未</text>
+<text x="420" y="2329" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">完成。</text>
+<path d="M825,2264 V2382" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="840" y="2299" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">选 i 后等待历史 PF[i]；Submit 安排 Signal；</text>
+<text x="840" y="2329" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Present 安排 Wait。</text>
+<path d="M1345,2264 V2382" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1360" y="2299" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Graphics Signal：U → S；Present Wait：S</text>
+<text x="1360" y="2329" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">→ U。</text>
+<path d="M1855,2264 V2382" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1870" y="2299" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">当前工程：旧 PF[i] 完成；基础 WSI：再次</text>
+<text x="1870" y="2329" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Acquire 同一图像并完成 Acquire 同步。</text>
+<rect x="60" y="2382" width="2280" height="118" fill="#f0f5fa" stroke="#c6d2de" stroke-width="1"/>
+<text x="75" y="2417" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">GF · In-Flight Fence</text>
+<text x="75" y="2447" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">× 1</text>
+<path d="M405,2382 V2500" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="420" y="2417" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">首帧 S；后续可能 U 且关联提交。</text>
+<path d="M825,2382 V2500" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="840" y="2417" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Wait 成功后仍 S；提交参数准备好后 Reset：S</text>
+<text x="840" y="2447" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">→ U。</text>
+<path d="M1345,2382 V2500" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1360" y="2417" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">成功 Submit 关联 GF；提交完成后 U → S。</text>
+<path d="M1855,2382 V2500" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1870" y="2417" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Wait 不消费信号。Reset 前确认旧提交完成</text>
+<text x="1870" y="2447" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">；失败提交不会撤销 Reset。</text>
+<rect x="60" y="2500" width="2280" height="118" fill="#ffffff" stroke="#c6d2de" stroke-width="1"/>
+<text x="75" y="2535" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">PF[i] · Present Fence</text>
+<text x="75" y="2565" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">× N + pending[i]</text>
+<path d="M405,2500 V2618" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="420" y="2535" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">首次 U / 0；旧 Present 可能 U 或 S /</text>
+<text x="420" y="2565" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">1。</text>
+<path d="M825,2500 V2618" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="840" y="2535" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">按 i 等旧 PF，成功才 pending=0；Present 前</text>
+<text x="840" y="2565" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Reset；入队后 pending=1。</text>
+<path d="M1345,2500 V2618" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1360" y="2535" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">呈现资源满足释放条件：U → S；Host 标记仍</text>
+<text x="1360" y="2565" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">1。</text>
+<path d="M1855,2500 V2618" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1870" y="2535" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">仅等待 pending=1 的 Fence；待确认成功才</text>
+<text x="1870" y="2565" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">清 0；不代表屏幕显示完成。</text>
+<rect x="60" y="2618" width="2280" height="118" fill="#f0f5fa" stroke="#c6d2de" stroke-width="1"/>
+<text x="75" y="2653" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">Pipeline / Layout / View</text>
+<text x="75" y="2683" font-size="23" font-weight="700" fill="#245da8" text-anchor="start">与 CPU 局部描述</text>
+<path d="M405,2618 V2736" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="420" y="2653" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">持久对象初始化后跨帧使用；CPU 参</text>
+<text x="420" y="2683" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">数按调用构造。</text>
+<path d="M825,2618 V2736" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="840" y="2653" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Bind Pipeline / 选择 View[i]；录制附件与动态</text>
+<text x="840" y="2683" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">状态；组装 Info 结构。</text>
+<path d="M1345,2618 V2736" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1360" y="2653" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">设备读取 Pipeline、View、Image 等；不会依</text>
+<text x="1360" y="2683" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">赖已经返回的临时 Info 内存。</text>
+<path d="M1855,2618 V2736" fill="none" stroke="#c6d2de" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1870" y="2653" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">相关 GPU 操作完成后释放对象；API 参数本</text>
+<text x="1870" y="2683" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">身通常仅需活到调用返回。</text>
+<rect x="60" y="2760" width="52" height="46" rx="8" fill="#182a3d" stroke="#182a3d" stroke-width="1.8"/>
+<text x="86" y="2793" font-size="25" font-weight="700" fill="#ffffff" text-anchor="middle">05</text>
+<text x="130" y="2793" font-size="36" font-weight="700" fill="#182a3d" text-anchor="start">退出与异常分支 · 不把等待当作资源归还</text>
+<text x="130" y="2828" font-size="22" font-weight="400" fill="#52657a" text-anchor="start">正常退出先停止提交，再取得 Graphics 与 Presentation 各自的完成证明；未入队的 Fence 不应被盲目等待。</text>
+<rect x="60" y="2840" width="740" height="248" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="61" y="2841" width="738" height="7" rx="4" fill="#237548"/>
+<text x="80" y="2882" font-size="26" font-weight="700" fill="#237548" text-anchor="start">正常关闭 / 可清理异常</text>
+<text x="80" y="2923" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">finishOutstandingWork()</text>
+<text x="80" y="2954" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">① Device 有效时 waitIdle()。</text>
+<text x="80" y="2985" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">② 遍历 pending[i]≠0，等待 PF[i]（10 s）；成功清 0。</text>
+<text x="80" y="3016" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">③ cleanup()：CB → PF/RF → Views → Swapchain → Surface →</text>
+<text x="80" y="3047" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Window；其余 RAII 成员逆序析构。</text>
+<rect x="830" y="2840" width="740" height="248" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="831" y="2841" width="738" height="7" rx="4" fill="#b0443e"/>
+<text x="850" y="2882" font-size="26" font-weight="700" fill="#b0443e" text-anchor="start">Acquire / Submit 异常</text>
+<text x="850" y="2923" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Timeout/NotReady：无新图像，跳过；GF 未 Reset。</text>
+<text x="850" y="2954" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Acquire OutOfDate：退出，等待历史工作。</text>
+<text x="850" y="2985" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">成功 Acquire 后若无法证明同步安全（例如 Submit 失败），当前采</text>
+<text x="850" y="3016" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">取 Fail-Fast；不继续下一帧，不盲目析构。</text>
+<rect x="1600" y="2840" width="740" height="248" rx="14" fill="#ffffff" stroke="#c6d2de" stroke-width="1.8"/>
+<rect x="1601" y="2841" width="738" height="7" rx="4" fill="#9c5d15"/>
+<text x="1620" y="2882" font-size="26" font-weight="700" fill="#9c5d15" text-anchor="start">Present 异常与边界</text>
+<text x="1620" y="2923" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">OutOfDate/SurfaceLost：队列操作仍视为入队，当前记录</text>
+<text x="1620" y="2954" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">pending=1。</text>
+<text x="1620" y="2985" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">Host/Device 内存不足：未入队，PF 不设 pending；等待 Graphics</text>
+<text x="1620" y="3016" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">与历史 Present。</text>
+<text x="1620" y="3047" font-size="23" font-weight="400" fill="#182a3d" text-anchor="start">DeviceLost 特殊清理；无完成证明则 abort。</text>
+<rect x="60" y="3110" width="1125" height="134" rx="10" fill="#fff2f0" stroke="#c6d2de" stroke-width="1.8"/>
+<text x="78" y="3146" font-size="26" font-weight="700" fill="#b0443e" text-anchor="start">必须区分的三个完成事件</text>
+<text x="78" y="3184" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">Acquire 返回 ≠ Acquire 同步完成。Graphics Fence Signal ≠ Present Wait 完成。Present Fence</text>
+<text x="78" y="3218" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">Signal ≠ 像素已经显示。</text>
+<rect x="1205" y="3110" width="1135" height="134" rx="10" fill="#eaf6f3" stroke="#c6d2de" stroke-width="1.8"/>
+<text x="1223" y="3146" font-size="26" font-weight="700" fill="#06796f" text-anchor="start">当前工程决策</text>
+<text x="1223" y="3184" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">不在每帧调用 waitIdle()；成功 Acquire 后才按 i 等旧 PF。单帧资源与按图像资源分离，下一阶段再扩展</text>
+<text x="1223" y="3218" font-size="24" font-weight="400" fill="#182a3d" text-anchor="start">Frames in Flight。</text>
+<path d="M60,3263 H2340" fill="none" stroke="#c6d2de" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="60" y="3298" font-size="21" font-weight="400" fill="#52657a" text-anchor="start">参考：Vulkan Specification / vkQueueSubmit2 / vkAcquireNextImageKHR / vkQueuePresentKHR / VkSwapchainPresentFenceInfoKHR / Swapchain Semaphore Reuse</text>
+<text x="60" y="3332" font-size="21" font-weight="400" fill="#52657a" text-anchor="start">注：逻辑模型仅覆盖当前 M1 正常路径与主要异常分支；无固定硬件调度顺序。CAO = ColorAttachmentOutput；ColorWrite = ColorAttachmentWrite。</text>
+</g>
+</svg>

@@ -6,9 +6,9 @@
 
 ## 从这里开始
 
-- **当前学习目标：** [03.3.2 Rendering and Presentation](Roadmap/03-3-Drawing.md#lesson-03-3-2)
-- **刚完成：** [03.3.1 Command Buffers](Roadmap/03-3-Drawing.md#lesson-03-3-1)
-- **当前里程碑：** M1 First Triangle — 进行中，尚未完成
+- **当前学习目标：** [03.3.3 Frames in Flight](Roadmap/03-3-Drawing.md#lesson-03-3-3)
+- **刚完成：** [03.3.2 Rendering and Presentation](Roadmap/03-3-Drawing.md#lesson-03-3-2)
+- **当前里程碑：** M1 First Triangle — 已完成
 - **进度概览：** [第 6 节 · 当前进度](#current-progress)
 - **GitHub 仓库：** [BigBlack7/VKRenderer](https://github.com/BigBlack7/VKRenderer)
 
@@ -30,7 +30,7 @@
 
 ### Phase 1 — Drawing a Triangle
 
-- **[03 Drawing a Triangle](Roadmap/03-Drawing-a-Triangle.md)** — 首个 Triangle：完整渲染实践主线（03.0 Setup、03.1 Presentation 已完成；03.2 Graphics Pipeline Basics 下一步）
+- **[03 Drawing a Triangle](Roadmap/03-Drawing-a-Triangle.md)** — 首个 Triangle：完整渲染实践主线（03.0、03.1、03.2 与 03.3.0–03.3.2 已完成；M1 已完成；03.3.3 Frames in Flight 下一步）
   - [03.0 — Setup](Roadmap/03-0-Setup.md)
   - [03.1 — Presentation](Roadmap/03-1-Presentation.md)
   - [03.2 — Graphics Pipeline Basics](Roadmap/03-2-Graphics-Pipeline-Basics.md)
@@ -193,7 +193,7 @@ VKRenderer/
 | Milestone | 目标 | 状态 |
 |---|---|---|
 | M0 | 开发环境 / CMake / ThirdParty / SDK 基线 | [x] |
-| M1 | First Triangle | [ ] |
+| M1 | First Triangle | [x] |
 | M2 | Vertex + Index Buffer | [ ] |
 | M3 | Uniform / Descriptor / Transform | [ ] |
 | M4 | Texture Mapping | [ ] |
@@ -253,7 +253,7 @@ VKRenderer/
 
 ## 6. 当前进度
 
-**记录日期：2026-12-04。**
+**记录日期：2026-12-13。**
 
 当前按照 Khronos Vulkan Tutorial（latest）推进。
 
@@ -278,9 +278,11 @@ Phase 1 — Drawing a Triangle   [IN PROGRESS]
   03.3 Drawing                  [IN PROGRESS]
     03.3.0 Dynamic Rendering    [COMPLETED]
     03.3.1 Command Buffers      [COMPLETED]
-    03.3.2 Rendering and Presentation ← NEXT / NOT STARTED
+    03.3.2 Rendering and Presentation [COMPLETED]
+    03.3.3 Frames in Flight    ← NEXT / NOT STARTED
+  03.4 Swap Chain Recreation   [NOT STARTED]
 
-M1 First Triangle              [IN PROGRESS]
+M1 First Triangle              [COMPLETED]
 ```
 
 **已通过验收：**
@@ -303,6 +305,7 @@ M1 First Triangle              [IN PROGRESS]
 - [03.2.4 Graphics Pipeline Creation](Roadmap/03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)：2026-12-01，Graphics Pipeline 创建、Pipeline Cache 与 Derivatives 原理、RAII 生命周期、Debug/Release Clean Build 及 GitHub Review 通过。
 - [03.3.0 Dynamic Rendering](Roadmap/03-3-Drawing.md#lesson-03-3-0)：2026-12-02，Rendering Attachment、Load/Store Operations、Clear Value、Image Layout、Render Area 及动态渲染命令录制原理验收通过。
 - [03.3.1 Command Buffers](Roadmap/03-3-Drawing.md#lesson-03-3-1)：2026-12-04，Command Pool、Command Buffer Allocation、Lifecycle、Recording、Reset / Reuse、Synchronization2、Image Memory Barrier、Dynamic Rendering 与完整 Draw 命令录制，四个知识单元理论、Debug/Release 及 GitHub Review 全部通过。
+- [03.3.2 Rendering and Presentation](Roadmap/03-3-Drawing.md#lesson-03-3-2)：2026-12-13，Semaphore、Fence、Swapchain Image Acquisition、Synchronization2 Submit2、Presentation、呈现信号量安全复用、Maintenance1 Presentation Fence、完整单帧渲染循环、Debug/Release Clean Build、Synchronization Validation 日志检查及 GitHub Review 通过；M1 First Triangle 最终验收通过。
 
 **阶段里程碑：**
 
@@ -310,7 +313,11 @@ M1 First Triangle              [IN PROGRESS]
 - 03.0 Setup：已完成。
 - 03.1 Presentation：已完成。
 - 03.2 Graphics Pipeline Basics：已完成。
-- M1 First Triangle：进行中，尚未完成。
+- 03.3.0 Dynamic Rendering：已完成。
+- 03.3.1 Command Buffers：已完成。
+- 03.3.2 Rendering and Presentation：已完成。
+- M1 First Triangle：2026-12-13，最终验收通过。
+- 03.3 Drawing：进行中，下一小节为 03.3.3 Frames in Flight。
 
 **当前工程基线：**
 
@@ -323,75 +330,75 @@ M1 First Triangle              [IN PROGRESS]
 - 当前使用的 GPU：NVIDIA GeForce RTX 4080 Laptop GPU。
 - `EnvironmentCheck` 保留为 M0 环境验证 Sandbox。
 - `HelloTriangle` 为 M1 正式实践 Sandbox。
-- 最近完成代码审查的 Commit：`d6752f4192e2d2ad237b0e66fb02ace81f3f90b8`。
-- 已保存实际 Graphics/Present Queue Family Index。
-- 已创建 Vulkan-Hpp RAII Command Pool。
-- 已分配一个 Primary Command Buffer。
-- Command Pool 与 Command Buffer 的资源生命周期明确。
-- Logical Device 已启用 synchronization2 Feature。
-- 已实现基于 ImageMemoryBarrier2 的图像布局转换命令录制。
-- 已实现完整 recordCommandBuffer()。
-- 已完成 Dynamic Rendering、Pipeline Binding、Viewport、Scissor 与 Draw 命令录制。
-- 已完成所有 Swapchain Images 的 Debug 录制测试。
-- 当前尚未实现 Acquire、Queue Submission 与 Presentation。
-- 当前尚未创建正式帧同步资源。
-- 当前无未解决的 P0 / P1 问题。
+- 最近完成代码审查的功能实现 Commit：`006e190f3aac81e7787e5d8c688c3f003f81ce53`。
+- 当前 Graphics 与 Present 使用同一个 Queue。
+- 当前 Swapchain 实际包含三张 Image，格式为 B8G8R8A8Srgb，Present Mode 为 Mailbox。
+- 已启用 dynamicRendering、synchronization2 与 swapchainMaintenance1 Feature。
+- 已启用 VK_KHR_swapchain 与 VK_KHR_swapchain_maintenance1 Device Extension。
+- 已建立完整 Dynamic Rendering 与 Draw 命令录制流程。
+- 已实现 Acquire、核心 Synchronization2 Queue Submission 与 Presentation。
+- 当前采用 Single Frame in Flight 资源模型。
+- 已创建一个 Primary Command Buffer。
+- 已创建一个 Image Available Semaphore 与一个 In-Flight Fence。
+- Render Finished Semaphore 与 Present Fence 按实际 Swapchain Image 数量分配。
+- 使用 mPresentFencePending 跟踪历史 Present Fence 是否已被 Host 确认完成。
+- 已实现完整 drawFrame() 与 mainLoop()。
+- 正常退出及可清理的异常退出均通过 finishOutstandingWork() 进行必要的资源完成同步。
+- 当前使用保守的 Fail-Fast 异常策略，尚未实现完整 Swapchain Recreation 与运行时故障恢复。
+- 已实际显示第一张彩色三角形。
+- 当前无未解决的 P0 / P1 / P2 代码问题。
 
 **最近验证：**
 
-- Debug / Release 增量构建成功。
-- Debug / Release 正常运行退出码均为 0。
-- Command Pool 创建成功。
-- Primary Command Buffer 分配成功。
-- Command Buffer 三种重置方式实验通过。
-- Synchronization2 Feature 启用成功。
-- Memory Barrier 与 Image Memory Barrier 录制通过。
-- 三张 Swapchain Images 完整绘制命令录制通过。
-- Debug 测试结束后 Command Buffer 恢复 Initial State。
-- 提供的日志中未发现新增 Validation Error。
+- Debug / Release Clean Build 成功。
+- Debug / Release 实际显示彩色三角形，正常运行退出码均为 0。
+- Slang Shader 自动编译正常。
+- Command Buffer 录制与 Reset / Reuse 验证通过。
+- Semaphore 与 Fence 自测试通过。
+- Fence-only Acquire 独立实验通过。
+- 核心 submit2() 单次 GPU 绘制实验通过。
+- 完整单帧 Acquire / Record / Submit / Present 循环运行正常。
+- Maintenance1 Extension 与 Feature 在当前 GPU 环境中支持并成功启用。
+- Debug 运行配置已设置 Core Validation 与 Synchronization Validation。
+- 提供的运行日志中未发现 Validation Error 或 SYNC-HAZARD。
+- 第一张彩色三角形视觉验收通过。
 - 本地编译运行由开发者完成，GitHub Review 为静态代码审查。
-- 尚未进行实际 GPU 绘制、图像布局转换执行与呈现验证。
+- 验证层实际生效配置未独立导出，异常分支主要经过静态审查。
+- 尚未实现多帧并行、Swapchain Recreation 或复杂运行时故障恢复。
 
 **下一步：**
 
-[03.3.2 Rendering and Presentation](Roadmap/03-3-Drawing.md#lesson-03-3-2)
+[03.3.3 Frames in Flight](Roadmap/03-3-Drawing.md#lesson-03-3-3)
 
 官方教程：
 
-https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/02_Rendering_and_presentation.html
+https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/03_Frames_in_flight.html
 
 下一阶段重点：
 
-- CPU、GPU 与 Presentation Engine 的协作关系。
-- Binary Semaphore。
-- Fence。
-- Semaphore Signal / Wait。
-- Fence Wait / Reset。
-- Swapchain Image Acquisition。
-- Image Index 与命令录制目标选择。
-- Command Buffer Pending 与 GPU 完成同步。
-- Synchronization2 SubmitInfo2。
-- SemaphoreSubmitInfo 与 CommandBufferSubmitInfo。
-- Queue Submission。
-- Queue Presentation。
-- Present Wait Semaphore 的安全复用。
-- Application 退出前的 GPU 工作完成同步。
-- Synchronization Validation。
-- 第一次实际 GPU 绘制及图像呈现。
-- 第一张 Triangle。
+- Single Frame in Flight 的限制。
+- Frames in Flight 的设计动机。
+- CPU / GPU Overlap 与帧吞吐。
+- Frame Index 与 Swapchain Image Index 的区别。
+- Per-frame Command Buffer。
+- Per-frame Image Available Semaphore。
+- Per-frame In-Flight Fence。
+- 按 Swapchain Image 管理 Render Finished Semaphore 与 Present Fence。
+- 多帧资源生命周期、同步与安全复用。
+- 根据实际需求讨论轻量级 Frame Resources 组织方式。
+- 多帧并行下的 Synchronization Validation。
 
-继续基于现有 recordCommandBuffer() 实现 drawFrame()。
-使用 Vulkan-Hpp RAII 管理同步资源。
-采用核心 Synchronization2 提交接口。
-先建立正确的单帧渲染流程，
-多帧并行留到 03.3.3 Frames in Flight。
+继续基于现有 HelloTriangle 单帧实现渐进演进，
+保留 Vulkan-Hpp RAII、Dynamic Rendering、Synchronization2
+及 Maintenance1 Presentation Fence 技术路线，
+不提前引入复杂 Renderer、Manager、RHI 或 Render Graph。
 
 **进度维护原则：**
 
 - 详细教学任务与验收记录保存在对应的 `Docs/Roadmap/` 文件中。
 - 本学习地图只维护已完成进度、当前目标、工程基线与里程碑。
 - 通过当前小节验收后才更新完成状态。
-- M1 First Triangle 尚未完成。
+- M1 First Triangle 已完成，但 03.3 Drawing 与第 03 章尚未全部完成。
 - 后续工程架构继续坚持最小必要改动。
 - 不将 GitHub 静态审查等同于独立编译或运行验证。
 

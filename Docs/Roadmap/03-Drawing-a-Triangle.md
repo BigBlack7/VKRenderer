@@ -10,9 +10,9 @@
 
 各对象与同步逻辑必须在对应小节完成原理学习、代码实现、验证和审查，不提前整体实现。
 
-- **当前状态：** 03.0 Setup、03.1 Presentation、03.2 Graphics Pipeline Basics、03.3.0 Dynamic Rendering 与 03.3.1 Command Buffers 已通过验收。
-- **当前小节：** 03.3.2 Rendering and Presentation，尚未开始。
-- **里程碑：** M1 First Triangle，进行中，尚未完成。
+- **当前状态：** 03.0 Setup、03.1 Presentation、03.2 Graphics Pipeline Basics、03.3.0 Dynamic Rendering、03.3.1 Command Buffers 与 03.3.2 Rendering and Presentation 已通过验收。
+- **当前小节：** 03.3.3 Frames in Flight，尚未开始。
+- **里程碑：** M1 First Triangle，2026-12-13 已完成。
 - **工程入口：** `Sandbox/HelloTriangle/Main.cpp`。
 - **当前约束：** 继续使用最小必要架构，不提前建立通用 RHI 或 Renderer Manager。
 
@@ -23,7 +23,7 @@
 | [03.0 Setup](03-0-Setup.md) | Base Code、Instance、Validation Layers、Physical/Logical Device | 全部完成 |
 | [03.1 Presentation](03-1-Presentation.md) | Surface、Swapchain、Image Views | 全部完成 |
 | [03.2 Graphics Pipeline Basics](03-2-Graphics-Pipeline-Basics.md) | Shader、固定功能、Dynamic Rendering、Pipeline | 全部完成 |
-| [03.3 Drawing](03-3-Drawing.md) | Command Buffer、提交与呈现、Frames in Flight | Dynamic Rendering 与 Command Buffers 已完成；Rendering and Presentation 下一步 |
+| [03.3 Drawing](03-3-Drawing.md) | Command Buffer、提交与呈现、Frames in Flight | 03.3.0–03.3.2 已完成；M1 已完成；Frames in Flight 下一步 |
 | [03.4 Swap Chain Recreation](03-4-Swap-Chain-Recreation.md) | Resize、资源重建及生命周期 | 待开始 |
 
 
@@ -46,21 +46,27 @@
 - [03.2.4 Graphics Pipeline Creation](03-2-Graphics-Pipeline-Basics.md#lesson-03-2-4)
 - [03.3.0 Dynamic Rendering](03-3-Drawing.md#lesson-03-3-0)
 - [03.3.1 Command Buffers](03-3-Drawing.md#lesson-03-3-1)
+- [03.3.2 Rendering and Presentation](03-3-Drawing.md#lesson-03-3-2)
 
 **下一小节：**
 
-- [03.3.2 Rendering and Presentation](03-3-Drawing.md#lesson-03-3-2)
+- [03.3.3 Frames in Flight](03-3-Drawing.md#lesson-03-3-3)
 
 **最近代码审查：**
 
-- Command Buffers 最终实现 Commit：
-  `d6752f4192e2d2ad237b0e66fb02ace81f3f90b8`
-- 03.3.1 A、B、C、D 四个知识单元全部通过验收。
-- Command Pool / Command Buffer 资源生命周期正确。
-- Synchronization2 与 Image Memory Barrier 配置正确。
-- 完整 Graphics Draw 命令录制通过。
+- Rendering and Presentation 最终功能实现 Commit：
+  `006e190f3aac81e7787e5d8c688c3f003f81ce53`
+- 03.3.2 A、B、C、D 四个知识单元全部通过验收。
+- Binary Semaphore 与 Fence 生命周期正确。
+- Acquire 返回结果与同步处理正确。
+- Synchronization2 Submit2 与执行依赖链正确。
+- Render Finished Semaphore 按 Image Index 管理。
+- Maintenance1 Presentation Fence 与 Pending 状态跟踪正确。
+- 完整单帧 Acquire / Submit / Present 循环通过。
+- 正常退出及可清理的异常退出路径已完成审查。
 - Debug / Release 本地编译运行通过。
-- 当前无未解决的 P0 / P1 问题。
+- 第一张彩色三角形视觉验收通过。
+- 当前无未解决的 P0 / P1 / P2 代码问题。
 
 ## 当前工程状态
 
@@ -126,11 +132,30 @@
 - 已完成 Pipeline Binding、Dynamic Viewport、Scissor 与 Draw。
 - 已完成渲染前后 Image Layout Transition 的命令录制。
 - 已完成三张 Swapchain Images 的完整绘制命令录制测试。
-- 尚未创建正式 Semaphore 与 Fence 资源。
-- 尚未执行 Acquire、Queue Submit 或 Present。
-- 尚未进行实际 GPU 绘制与呈现。
-- 尚未显示第一个三角形。
-- 当前无未解决的 P0 / P1 问题。
+- 已创建正式 Binary Semaphore 与 Fence 资源。
+- 已实现基于 Graphics Fence 的单帧资源安全复用。
+- 已实现 Swapchain Image Acquisition。
+- 已实现核心 Synchronization2 Queue Submission。
+- 已实现基于 presentKHR() 的图像呈现。
+- 已完成 Acquire Wait 与渲染前 Image Barrier 的执行依赖链。
+- Render Finished Signal 使用 AllCommands，覆盖完整绘制及最终布局转换。
+- 已启用 VK_KHR_get_surface_capabilities2。
+- 已启用 VK_KHR_surface_maintenance1。
+- 已启用 VK_KHR_swapchain_maintenance1 与 swapchainMaintenance1 Feature。
+- 当前采用 Single Frame in Flight 资源模型。
+- 当前拥有一个 Primary Command Buffer。
+- 当前拥有一个 Image Available Semaphore 与一个 In-Flight Fence。
+- 按实际 Swapchain Image 数量分配 Render Finished Semaphore。
+- 按实际 Swapchain Image 数量分配 Present Fence。
+- 使用 mPresentFencePending 跟踪历史 Present Fence 的 Host 确认状态。
+- 已实现 drawFrame() 与完整 mainLoop()。
+- 已实现正常退出及可清理异常退出的资源完成同步。
+- 已完成第一次实际 GPU 绘制与图像呈现。
+- 第一张彩色三角形已实际显示。
+- Debug / Release Clean Build 与正常运行通过。
+- 提供的 Synchronization Validation 日志中未发现同步错误。
+- 当前无未解决的 P0 / P1 / P2 代码问题。
+- 尚未实现 Frames in Flight 与 Swapchain Recreation。
 
 ## 03.1 Presentation 阶段总结
 
@@ -184,10 +209,55 @@ Shader Module、固定功能状态、Pipeline Layout
 - CPU 端 RAII 生命周期与 GPU 执行同步的区别。
 - Pipeline 创建、命令录制、提交、执行与呈现的区别。
 
-当前已经创建第一个完整 Graphics Pipeline，
-但尚未录制和提交实际绘制命令。
+截至 03.2 阶段验收时，已创建第一个完整 Graphics Pipeline，
+实际绘制命令录制与提交留待 03.3 实现。
 
 **阶段状态：03.2 Graphics Pipeline Basics 已全部完成。**
+
+## 03.3.2 Rendering and Presentation 阶段总结
+
+**验收日期：2026-12-13。**
+
+完成四个知识单元：
+
+1. Semaphore & Fence
+2. Acquire Next Image
+3. Queue Submission
+4. Presentation & First Triangle
+
+已建立从 CPU 命令录制、Swapchain Image Acquisition、
+Synchronization2 Queue Submission、GPU 实际绘制
+到 Presentation Engine 图像呈现的完整单帧渲染循环。
+
+已明确：
+
+- Semaphore 与 Fence 的信号状态及使用生命周期。
+- Binary Semaphore 与 Timeline Semaphore 的区别。
+- Acquire 返回成功与 Acquire 同步完成的区别。
+- GPU 工作完成与 Swapchain Image 归还的区别。
+- Pipeline Barrier、Semaphore 与 Fence 的职责边界。
+- 同一 Queue 与同一 Queue Family 的区别。
+- Synchronization2 Execution Dependency Chain。
+- Graphics Completion 与 Presentation Completion 的区别。
+- 按 Frame 与按 Swapchain Image 管理资源的区别。
+- Render Finished Semaphore 的安全复用条件。
+- Maintenance1 Presentation Fence 的资源释放语义。
+- 正常退出、异常退出与 RAII 生命周期之间的关系。
+
+当前采用 Single Frame in Flight 资源模型。
+
+已通过 Debug / Release Clean Build、实际三角形显示、
+Synchronization Validation 日志检查及 GitHub Code Review。
+
+**功能实现 Commit：**
+
+`006e190f3aac81e7787e5d8c688c3f003f81ce53`
+
+**阶段状态：03.3.2 Rendering and Presentation 已全部完成。**
+
+**里程碑状态：M1 First Triangle 已完成。**
+
+下一小节为 03.3.3 Frames in Flight。
 
 ## 本章工程约定
 

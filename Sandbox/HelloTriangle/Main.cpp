@@ -584,7 +584,8 @@ private:
                                                                                                  { return std::strcmp(extension.extensionName, required) == 0; }); });
         if (!supportsRequiredExtensions)
         {
-            std::cerr << "Device does not support required extension: " << VK_KHR_SWAPCHAIN_EXTENSION_NAME << "\n";
+            std::cerr << "Device does not support required extensions: "
+                      << VK_KHR_SWAPCHAIN_EXTENSION_NAME << ", " << VK_KHR_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME << '\n';
             return false;
         }
 
