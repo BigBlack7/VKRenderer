@@ -29,6 +29,7 @@
 constexpr int kWindowWidth = 800;
 constexpr int kWindowHeight = 600;
 constexpr uint64_t kAcquireTimeoutNs = 1'000'000'000ULL;
+constexpr uint64_t kPresentFenceTimeoutNs = 10'000'000'000ULL;
 
 #ifdef NDEBUG
 constexpr bool kEnableValidationLayers = false;
@@ -162,6 +163,12 @@ private:
     std::vector<vk::raii::Semaphore> mRenderFinishedSemaphores; // 数量与 Swapchain Images 数量相同
     vk::raii::Fence mInFlightFence{nullptr};
 
+    std::vector<vk::raii::Fence> mPresentFences;
+    // 记录每个 Fence 是否对应一次尚未被 Host 确认完成的 Present
+    // 1. 刚创建, 还没有关联任何 Present 2.已经关联 Present, 但尚未完成
+    // 如果退出时无条件等待全部 Fence, 就可能等待一个从来没有被任何操作使用过的 Fence, 造成永久等待
+    std::vector<uint8_t> mPresentFencePending;
+
     // ========================Member functions========================
 public:
     void run()
@@ -170,7 +177,6 @@ public:
         {
             initWindow();
             initVulkan();
-            renderOnce();
             mainLoop();
         }
         catch (...)
@@ -178,7 +184,13 @@ public:
             cleanup();
             throw;
         }
+
+        const bool deviceOk = finishOutstandingWork();
         cleanup();
+        if (!deviceOk)
+        {
+            throw std::runtime_error("Device lost during shutdown");
+        }
     }
 
 private:
@@ -307,11 +319,20 @@ private:
         while (!glfwWindowShouldClose(mWindow))
         {
             glfwPollEvents();
+            if (glfwWindowShouldClose(mWindow))
+            {
+                break;
+            }
+            drawFrame();
         }
     }
 
     void cleanup() noexcept
     {
+        mCommandBuffer.clear();
+        mPresentFencePending.clear();
+        mPresentFences.clear();
+        mRenderFinishedSemaphores.clear();
         mSwapChainImageViews.clear();
         mSwapChainImages.clear();
         mSwapChain.clear();
@@ -322,6 +343,41 @@ private:
             mWindow = nullptr;
         }
         glfwTerminate();
+    }
+
+    [[nodiscard]] bool finishOutstandingWork() noexcept
+    {
+        if (!*mDevice)
+        {
+            return true;
+        }
+
+        try
+        {
+            // 等待所有普通队列工作
+            mDevice.waitIdle();
+
+            // 遍历 mPresentFencePending
+            // 调用 waitForPresentFence(i)
+            for (size_t i = 0; i < mPresentFencePending.size(); ++i)
+            {
+                if (mPresentFencePending[i] != 0)
+                {
+                    waitForPresentFence(i);
+                }
+            }
+
+            return true;
+        }
+        catch (const vk::DeviceLostError &)
+        {
+            return false;
+        }
+        catch (...)
+        {
+            // 没有取得资源安全销毁证明
+            std::abort();
+        }
     }
 
     void createInstance()
@@ -399,6 +455,11 @@ private:
         {
             extensions.emplace_back(vk::EXTDebugUtilsExtensionName);
         }
+
+        // 供给 Presentation Fence 以在合理的时机销毁对应 Swapchain
+        extensions.emplace_back(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
+        extensions.emplace_back(VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME);
+
         return extensions;
     }
 
@@ -516,8 +577,10 @@ private:
 
         // 检查物理设备是否支持所需的扩展, 需要至少支持 VK_KHR_swapchain 扩展
         const std::vector<vk::ExtensionProperties> requiredExtensions = device.enumerateDeviceExtensionProperties();
-        const bool supportsRequiredExtensions = std::ranges::any_of(requiredExtensions, [](const vk::ExtensionProperties &extension)
-                                                                    { return std::strcmp(extension.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0; });
+        constexpr std::array minimumExtensions{VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_KHR_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME};
+        const bool supportsRequiredExtensions = std::ranges::all_of(minimumExtensions, [&](const char *required)
+                                                                    { return std::ranges::any_of(requiredExtensions, [required](const vk::ExtensionProperties &extension)
+                                                                                                 { return std::strcmp(extension.extensionName, required) == 0; }); });
         if (!supportsRequiredExtensions)
         {
             std::cerr << "Device does not support required extension: " << VK_KHR_SWAPCHAIN_EXTENSION_NAME << "\n";
@@ -529,12 +592,14 @@ private:
             vk::PhysicalDeviceFeatures2,
             vk::PhysicalDeviceVulkan11Features,
             vk::PhysicalDeviceVulkan13Features,
-            vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
+            vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT,
+            vk::PhysicalDeviceSwapchainMaintenance1FeaturesKHR>();
         const bool supportsRequiredFeatures =
             features.get<vk::PhysicalDeviceVulkan11Features>().shaderDrawParameters &&
             features.get<vk::PhysicalDeviceVulkan13Features>().dynamicRendering &&
             features.get<vk::PhysicalDeviceVulkan13Features>().synchronization2 &&
-            features.get<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>().extendedDynamicState;
+            features.get<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>().extendedDynamicState &&
+            features.get<vk::PhysicalDeviceSwapchainMaintenance1FeaturesKHR>().swapchainMaintenance1;
         if (!supportsRequiredFeatures)
         {
             std::cerr << "Device does not support required features: shaderDrawParameters, dynamicRendering, synchronization2, extendedDynamicState\n";
@@ -576,15 +641,17 @@ private:
 
         // 使用 StructureChain 在创建逻辑设备时启用所需的特性
         vk::StructureChain<vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceVulkan11Features,
-                           vk::PhysicalDeviceVulkan13Features, vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>
+                           vk::PhysicalDeviceVulkan13Features, vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT,
+                           vk::PhysicalDeviceSwapchainMaintenance1FeaturesKHR>
             featureChain = {{},
                             {.shaderDrawParameters = true},
                             {.synchronization2 = true,
                              .dynamicRendering = true},
-                            {.extendedDynamicState = true}};
+                            {.extendedDynamicState = true},
+                            {.swapchainMaintenance1 = true}};
 
         // 指定所需的设备扩展, 这里仅启用 VK_KHR_swapchain 扩展
-        const std::vector<const char *> requiredDeviceExtensions{vk::KHRSwapchainExtensionName};
+        const std::vector<const char *> requiredDeviceExtensions{vk::KHRSwapchainExtensionName, vk::KHRSwapchainMaintenance1ExtensionName};
 
         vk::DeviceCreateInfo deviceCreateInfo{
             .pNext = &featureChain.get<vk::PhysicalDeviceFeatures2>(),
@@ -596,6 +663,7 @@ private:
         mDevice = vk::raii::Device(mPhysicalDevice, deviceCreateInfo);
 #ifndef NDEBUG
         std::cout << "Synchronization2 Enabled: " << (featureChain.get<vk::PhysicalDeviceVulkan13Features>().synchronization2 ? "Yes" : "No") << '\n';
+        std::cout << "Swapchain Maintenance1 Enabled: " << (featureChain.get<vk::PhysicalDeviceSwapchainMaintenance1FeaturesKHR>().swapchainMaintenance1 ? "Yes" : "No") << '\n';
 #endif
         mGraphicsQueue = vk::raii::Queue(mDevice, mGraphicsPresentFamilyIndex, 0);
     }
@@ -970,6 +1038,15 @@ private:
             .flags = vk::FenceCreateFlagBits::eSignaled};
         mInFlightFence = vk::raii::Fence(mDevice, fenceInfo);
 
+        // 创建对应数量的 Present Fence, 用于在提交呈现命令后等待 GPU 完成呈现操作
+        const vk::FenceCreateInfo presentFenceInfo{};
+        mPresentFences.reserve(mSwapChainImages.size());
+        for (std::size_t i = 0; i < mSwapChainImages.size(); ++i)
+        {
+            mPresentFences.emplace_back(mDevice, presentFenceInfo);
+        }
+        mPresentFencePending.assign(mSwapChainImages.size(), 0);
+
 #ifndef NDEBUG
         std::cout << "Synchronization objects created successfully\n";
         std::cout << "Image Available Semaphore created\n";
@@ -1030,6 +1107,22 @@ private:
         {
             throw std::runtime_error("Failed to wait for in-flight fence");
         }
+    }
+
+    void waitForPresentFence(std::size_t imageIndex)
+    {
+        auto &pending = mPresentFencePending.at(imageIndex);
+        if (pending == 0)
+        {
+            return;
+        }
+
+        // 等待 mPresentFences[imageIndex], 检查等待结果, 只有等待成功才将 pending 设置为 0
+        vk::Result result;
+        do
+        {
+            result = mDevice.waitForFences(*mPresentFences.at(imageIndex), vk::True, kPresentFenceTimeoutNs);
+        } while (result == vk::Result::eTimeout);
     }
 
 #ifndef NDEBUG
@@ -1220,7 +1313,7 @@ private:
         mGraphicsQueue.submit2(submitInfo, *mInFlightFence);
     }
 
-    void renderOnce()
+    void drawFrame()
     {
         // 1. 等待上一轮 Graphics Fence
         waitForInFlightFence();
@@ -1236,12 +1329,12 @@ private:
             throw std::runtime_error("Failed to acquire swapchain image");
         }
 
-        // 从成功 Acquire 开始，
-        // 到 Graphics Fence 完成等待之前，
-        // 必须保护尚未完成的设备 / WSI 操作。
+        // 从成功 Acquire 开始,
+        // 到 Graphics Fence 完成等待之前,
+        // 必须保护尚未完成的设备 / WSI 操作
         try
         {
-            // 4. 验证 Image Index
+            // 4. 验证 Image Index 与各资源集合范围
             if (imageIndex >= mSwapChainImages.size())
             {
                 throw std::runtime_error("mSwapChainImages Acquired image index out of range: " + std::to_string(imageIndex));
@@ -1254,6 +1347,17 @@ private:
             {
                 throw std::runtime_error("mRenderFinishedSemaphores Acquired image index out of range: " + std::to_string(imageIndex));
             }
+            if (imageIndex >= mPresentFences.size())
+            {
+                throw std::runtime_error("mPresentFences Acquired image index out of range: " + std::to_string(imageIndex));
+            }
+            if (imageIndex >= mPresentFencePending.size())
+            {
+                throw std::runtime_error("mPresentFencePending Acquired image index out of range: " + std::to_string(imageIndex));
+            }
+
+            waitForPresentFence(imageIndex);
+            mCommandBuffer.reset({});
 
             // 5. 录制绘制命令
             recordCommandBuffer(imageIndex);
@@ -1270,10 +1374,7 @@ private:
         }
         catch (const std::exception &e)
         {
-            std::cerr
-                << "Fatal error during single-frame submission: "
-                << e.what() << '\n';
-
+            std::cerr << "Fatal error during single-frame submission: " << e.what() << '\n';
             std::abort();
         }
         catch (...)
@@ -1281,7 +1382,6 @@ private:
             std::abort();
         }
 
-        // TODO:
         // 8. 确认正式 Fence 状态为 Signaled
         const vk::Result fenceStatus = mInFlightFence.getStatus();
         if (fenceStatus != vk::Result::eSuccess)
@@ -1296,6 +1396,80 @@ private:
         std::cout << "Single-frame submission completed successfully for image index: " << imageIndex << '\n';
         std::cout << "Fence status after submission: " << vk::to_string(fenceStatus) << '\n';
         std::cout << "Command Buffer reset to initial state\n";
+    }
+
+    void presentImage(uint32_t imageIndex)
+    {
+        auto &pending = mPresentFencePending.at(imageIndex);
+
+        const vk::Semaphore renderFinished = *mRenderFinishedSemaphores.at(imageIndex);
+
+        const vk::SwapchainKHR swapChain = *mSwapChain;
+
+        const vk::Fence presentFence = *mPresentFences.at(imageIndex);
+
+        const vk::SwapchainPresentFenceInfoKHR fenceInfo{
+            .swapchainCount = 1,
+            .pFences = &presentFence};
+
+        const vk::PresentInfoKHR presentInfo{
+            .pNext = &fenceInfo,
+            .waitSemaphoreCount = 1,
+            .pWaitSemaphores = &renderFinished,
+            .swapchainCount = 1,
+            .pSwapchains = &swapChain,
+            .pImageIndices = &imageIndex,
+            .pResults = nullptr};
+
+        // 调用前必须已经完成旧 Present Fence 的等待
+        if (pending != 0)
+        {
+            throw std::runtime_error("Previous presentation is not retired");
+        }
+
+        mDevice.resetFences(presentFence);
+
+        vk::Result result;
+
+        try
+        {
+            result = mGraphicsQueue.presentKHR(presentInfo);
+        }
+        catch (const vk::OutOfDateKHRError &)
+        {
+            pending = 1;
+            throw;
+        }
+        catch (const vk::SurfaceLostKHRError &)
+        {
+            pending = 1;
+            throw;
+        }
+        catch (const vk::OutOfHostMemoryError &)
+        {
+            throw;
+        }
+        catch (const vk::OutOfDeviceMemoryError &)
+        {
+            throw;
+        }
+        catch (const vk::DeviceLostError &)
+        {
+            throw;
+        }
+        catch (...)
+        {
+            // 无法确认本次呈现资源的使用状态
+            std::abort();
+        }
+
+        if (result != vk::Result::eSuccess &&
+            result != vk::Result::eSuboptimalKHR)
+        {
+            std::abort();
+        }
+
+        pending = 1;
     }
 };
 
